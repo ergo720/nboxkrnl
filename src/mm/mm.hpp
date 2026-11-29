@@ -253,6 +253,19 @@ EXPORTNUM(175) DLLEXPORT VOID XBOXAPI MmLockUnlockBufferPages
 	BOOLEAN UnlockPages
 );
 
+EXPORTNUM(176) DLLEXPORT VOID XBOXAPI MmLockUnlockPhysicalPage
+(
+	ULONG_PTR PhysicalAddress,
+	BOOLEAN UnlockPage
+);
+
+EXPORTNUM(178) DLLEXPORT VOID XBOXAPI MmPersistContiguousMemory
+(
+	PVOID BaseAddress,
+	SIZE_T NumberOfBytes,
+	BOOLEAN Persist
+);
+
 EXPORTNUM(180) DLLEXPORT SIZE_T XBOXAPI MmQueryAllocationSize
 (
 	PVOID BaseAddress

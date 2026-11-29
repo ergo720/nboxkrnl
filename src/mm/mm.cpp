@@ -643,6 +643,38 @@ EXPORTNUM(175) VOID XBOXAPI MmLockUnlockBufferPages
 	// Because MmAllocateContiguousMemoryEx never relocates any pages right now, we can safely ignore this function at the moment
 }
 
+EXPORTNUM(176) VOID XBOXAPI MmLockUnlockPhysicalPage
+(
+	ULONG_PTR PhysicalAddress,
+	BOOLEAN UnlockPage
+)
+{
+	// Because MmAllocateContiguousMemoryEx never relocates any pages right now, we can safely ignore this function at the moment
+}
+
+EXPORTNUM(178) VOID XBOXAPI MmPersistContiguousMemory
+(
+	PVOID BaseAddress,
+	SIZE_T NumberOfBytes,
+	BOOLEAN Persist
+)
+{
+	assert(IS_PHYSICAL_ADDRESS(BaseAddress));
+
+	KIRQL OldIrql = MiLock();
+
+	PMMPTE Pte = GetPteAddress(BaseAddress);
+	PMMPTE PteEnd = GetPteAddress((PBYTE)BaseAddress + NumberOfBytes - 1);
+
+	while (Pte <= PteEnd) {
+		assert(Pte->Hw & PTE_VALID_MASK);
+		Pte->Hw = (Pte->Hw & ~PTE_PERSIST_MASK) | ((ULONG)!!Persist << 10);
+		++Pte;
+	}
+
+	MiUnlock(OldIrql);
+}
+
 EXPORTNUM(180) SIZE_T XBOXAPI MmQueryAllocationSize
 (
 	PVOID BaseAddress
