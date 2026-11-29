@@ -225,6 +225,11 @@ EXPORTNUM(170) DLLEXPORT VOID XBOXAPI MmDeleteKernelStack
 	PVOID StackLimit
 );
 
+EXPORTNUM(171) DLLEXPORT VOID XBOXAPI MmFreeContiguousMemory
+(
+	PVOID BaseAddress
+);
+
 EXPORTNUM(172) DLLEXPORT ULONG XBOXAPI MmFreeSystemMemory
 (
 	PVOID BaseAddress,

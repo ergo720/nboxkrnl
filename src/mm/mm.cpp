@@ -455,7 +455,7 @@ EXPORTNUM(168) PVOID XBOXAPI MmClaimGpuInstanceMemory
 	// memory is still located 0x10000 bytes from the top of memory just like retail consoles
 	// NOTE: we are lying here for 256 MiB systems, as NumberOfPaddingBytes is supposed to be the number of bytes to skip to reach
 	// the instance memory from the memory top, which would be 0x90000000. However, placing the instance memory above 128 MiB seems
-	// break accessing it, so we will caclulate the value from 0x88000000 instead
+	// to break accessing it, so we will calculate the value from 0x88000000 instead
 
 	if (MiLayoutChihiro) {
 		*NumberOfPaddingBytes = 0;
@@ -551,6 +551,32 @@ EXPORTNUM(170) VOID XBOXAPI MmDeleteKernelStack
 	ULONG StackSize = (ULONG_PTR)StackBase - (ULONG_PTR)StackLimit + PAGE_SIZE;
 	PVOID StackBottom = (PVOID)((ULONG_PTR)StackBase - StackSize);
 	MiFreeSystemMemory(StackBottom, StackSize);
+}
+
+EXPORTNUM(171) VOID XBOXAPI MmFreeContiguousMemory
+(
+	PVOID BaseAddress
+)
+{
+	assert(IS_PHYSICAL_ADDRESS(BaseAddress));
+
+	KIRQL OldIrql = MiLock();
+
+	ULONG Stop = FALSE;
+	PMMPTE Pte = GetPteAddress(BaseAddress);
+
+	while (!Stop) {
+		Stop = Pte->Hw & PTE_GUARD_END_MASK;
+		PFN_NUMBER Pfn = (PFN_NUMBER)ConvertContiguousToPhysical(Pte->Hw) >> PAGE_SHIFT;
+		WriteZeroPte(Pte);
+		MiFlushTlbForPage((PVOID)GetVAddrMappedByPte(Pte));
+		MiInsertPageInFreeList(Pfn);
+		PXBOX_PFN Pf = GetPfnOfPt(Pte);
+		--Pf->PtPageFrame.PtesUsed;
+		++Pte;
+	}
+
+	MiUnlock(OldIrql);
 }
 
 EXPORTNUM(172) ULONG XBOXAPI MmFreeSystemMemory

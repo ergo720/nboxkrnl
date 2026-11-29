@@ -208,7 +208,7 @@ ULONG KernelThunkTable[379] =
 	(ULONG)FUNC(&MmClaimGpuInstanceMemory),                // 0x00A8 (168)
 	(ULONG)FUNC(&MmCreateKernelStack),                     // 0x00A9 (169)
 	(ULONG)FUNC(&MmDeleteKernelStack),                     // 0x00AA (170)
-	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&MmFreeContiguousMemory),                  // 0x00AB (171)
+	(ULONG)FUNC(&MmFreeContiguousMemory),                  // 0x00AB (171)
 	(ULONG)FUNC(&MmFreeSystemMemory),                      // 0x00AC (172)
 	(ULONG)FUNC(&MmGetPhysicalAddress),                    // 0x00AD (173)
 	(ULONG)FUNC(&MmIsAddressValid),                        // 0x00AE (174)
