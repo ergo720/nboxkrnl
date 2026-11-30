@@ -597,6 +597,62 @@ EXPORTNUM(80) VOID XBOXAPI IoSetShareAccess
 	}
 }
 
+// The StartIo routines below are called at or below DISPATCH_LEVEL, and invoke DriverStartIo at DISPATCH_LEVEL. There are no cancel routines on the xbox
+
+static VOID IopStartNextPacket(PDEVICE_OBJECT DeviceObject, PKDEVICE_QUEUE_ENTRY DeviceQueueEntry)
+{
+	if (DeviceQueueEntry) {
+		PIRP Irp = CONTAINING_RECORD(DeviceQueueEntry, IRP, Tail.Overlay.DeviceQueueEntry);
+		DeviceObject->CurrentIrp = Irp;
+		DeviceObject->DriverObject->DriverStartIo(DeviceObject, Irp);
+	}
+	else {
+		DeviceObject->CurrentIrp = nullptr;
+	}
+}
+
+EXPORTNUM(81) VOID XBOXAPI IoStartNextPacket
+(
+	PDEVICE_OBJECT DeviceObject
+)
+{
+	KIRQL OldIrql = KeRaiseIrqlToDpcLevel();
+	IopStartNextPacket(DeviceObject, KeRemoveDeviceQueue(&DeviceObject->DeviceQueue));
+	KfLowerIrql(OldIrql);
+}
+
+EXPORTNUM(82) VOID XBOXAPI IoStartNextPacketByKey
+(
+	PDEVICE_OBJECT DeviceObject,
+	ULONG Key
+)
+{
+	KIRQL OldIrql = KeRaiseIrqlToDpcLevel();
+	IopStartNextPacket(DeviceObject, KeRemoveByKeyDeviceQueue(&DeviceObject->DeviceQueue, Key));
+	KfLowerIrql(OldIrql);
+}
+
+EXPORTNUM(83) VOID XBOXAPI IoStartPacket
+(
+	PDEVICE_OBJECT DeviceObject,
+	PIRP Irp,
+	PULONG Key
+)
+{
+	KIRQL OldIrql = KeRaiseIrqlToDpcLevel();
+
+	PKDEVICE_QUEUE_ENTRY DeviceQueueEntry = &Irp->Tail.Overlay.DeviceQueueEntry;
+	BOOLEAN Inserted = Key ? KeInsertByKeyDeviceQueue(&DeviceObject->DeviceQueue, DeviceQueueEntry, *Key) :
+		KeInsertDeviceQueue(&DeviceObject->DeviceQueue, DeviceQueueEntry);
+	if (Inserted == FALSE) {
+		// The device was idle, so start the request now. Otherwise, the driver will start it with IoStartNextPacket(ByKey) when it finishes the current one
+		DeviceObject->CurrentIrp = Irp;
+		DeviceObject->DriverObject->DriverStartIo(DeviceObject, Irp);
+	}
+
+	KfLowerIrql(OldIrql);
+}
+
 EXPORTNUM(86) NTSTATUS FASTCALL IofCallDriver
 (
 	PDEVICE_OBJECT DeviceObject,
