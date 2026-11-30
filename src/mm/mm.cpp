@@ -312,7 +312,7 @@ BOOLEAN MmInitSystem()
 		return FALSE;
 	}
 
-	MiLastFree = GetFirstVAD();
+	MiLastFree = MiFirstVad;
 
 	return TRUE;
 }

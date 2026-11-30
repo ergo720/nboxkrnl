@@ -23,10 +23,6 @@
 #include <assert.h>
 
 
-// The VAD node with the lowest start address, kept up to date by InsertVADNode and EraseVADNode so that GetFirstVAD doesn't
-// need to search the tree
-static VAD_NODE *MiFirstVad = nullptr;
-
 BOOLEAN VAD::CanBeMergedWith(const VAD &Next) const
 {
 	assert(m_Start + m_Size == Next.m_Start);
@@ -265,11 +261,6 @@ static VAD_NODE *EraseVADNode(VAD_NODE *Node, ULONG Start)
 	return Node;
 }
 
-VAD_NODE *GetFirstVAD()
-{
-	return MiFirstVad;
-}
-
 VAD_NODE *GetNextVAD(VAD_NODE *Node)
 {
 	if (Node == nullptr) {
@@ -459,7 +450,7 @@ static VAD_NODE *MergeAdjacentVAD(VAD_NODE *Node)
 		Node = GetVADNode(Start);
 	}
 
-	if (Node != GetFirstVAD()) {
+	if (Node != MiFirstVad) {
 		VAD_NODE *PrevNode = GetPrevVAD(Node);
 		if (PrevNode->m_Vad.CanBeMergedWith(Node->m_Vad)) {
 			PrevNode->m_Vad.m_Size += Node->m_Vad.m_Size;
@@ -560,7 +551,7 @@ BOOLEAN ConstructVAD(ULONG Start, ULONG Size, ULONG Protect)
 	// or previous VADs are free. We are just going to iterate forward and backward until we find one.
 
 	VAD_NODE *Node = GetNextVAD(CarvedNode);
-	VAD_NODE *NodeBegin = GetFirstVAD();
+	VAD_NODE *NodeBegin = MiFirstVad;
 	VAD_NODE *NodeEnd = nullptr;
 
 	while (Node != NodeEnd) {
@@ -610,7 +601,7 @@ BOOLEAN DestructVAD(ULONG Addr, ULONG Size)
 	}
 
 	// If we free an entire VAD, GetPrevVAD(CarvedNode) will be the freed VAD. If it is not, we'll do a standard search
-	VAD_NODE *NodeBegin = GetFirstVAD();
+	VAD_NODE *NodeBegin = MiFirstVad;
 	VAD_NODE *PrevNode = GetPrevVAD(CarvedNode);
 	if ((CarvedNode != NodeBegin) && (PrevNode->m_Vad.m_Type == Free)) {
 		MiLastFree = PrevNode;

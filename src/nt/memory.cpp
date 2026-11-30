@@ -58,7 +58,7 @@ static ULONG MapMemoryBlock(ULONG Size, ULONG HighestAddress)
 	// If we are here, it means we reached the end of the user region. In desperation, we also try to map it from
 	// MiLastFree and going backwards, since there could be holes created by deallocation operations...
 
-	VAD_NODE *BeginNode = GetFirstVAD();
+	VAD_NODE *BeginNode = MiFirstVad;
 	if (MiLastFree == BeginNode) {
 		return 0;
 	}
