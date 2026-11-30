@@ -59,3 +59,4 @@ BOOLEAN DestructVAD(ULONG Addr, ULONG Size);
 
 inline VAD_NODE *MiVadRoot = nullptr;
 inline VAD_NODE *MiLastFree = nullptr;
+inline VAD_NODE *MiFirstVad = nullptr;

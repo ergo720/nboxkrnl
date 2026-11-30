@@ -111,19 +111,16 @@ static VAD_NODE *RotateRL(VAD_NODE *Node)
 	return RotateL(Node);
 }
 
-static VOID ReplaceParent(VAD_NODE *Parent, VAD_NODE *Child)
+// Erasing a node can move the VAD of another node to a different VAD_NODE, and free the old one. This redirects the global
+// node pointers from the old VAD_NODE to the new one, so that they keep pointing to the same VAD
+static VOID MoveNodeRefs(VAD_NODE *From, VAD_NODE *To)
 {
-	if (Parent->m_Left == Child) {
-		Parent->m_Start = Child->m_Start;
-		Parent->m_Vad = Child->m_Vad;
-		ExFreePool(Child);
-		Parent->m_Left = nullptr;
+	if (MiLastFree == From) {
+		MiLastFree = To;
 	}
-	else if (Parent->m_Right == Child) {
-		Parent->m_Start = Child->m_Start;
-		Parent->m_Vad = Child->m_Vad;
-		ExFreePool(Child);
-		Parent->m_Right = nullptr;
+
+	if (MiFirstVad == From) {
+		MiFirstVad = To;
 	}
 }
 
@@ -135,6 +132,9 @@ static VAD_NODE *InsertVADNode(VAD_NODE *Node, ULONG Start, ULONG Size, VAD_TYPE
 			ExRaiseStatus(STATUS_NO_MEMORY);
 		}
 		Node->Init(Start, Size, Type, Protect);
+		if ((MiFirstVad == nullptr) || (Start < MiFirstVad->m_Start)) {
+			MiFirstVad = Node;
+		}
 		if (InsertedNode) {
 			*InsertedNode = Node;
 		}
@@ -195,6 +195,10 @@ static VAD_NODE *EraseVADNode(VAD_NODE *Node, ULONG Start)
 	}
 	else if (ret > 0) {
 		Node->m_Left = EraseVADNode(Node->m_Left, Start);
+		if (MiFirstVad == nullptr) {
+			// The erased node was the first one, and a leaf. Its parent, which is this node, is the new first node
+			MiFirstVad = Node;
+		}
 	}
 	else {
 		if (Node->m_Left && Node->m_Right) {
@@ -203,15 +207,30 @@ static VAD_NODE *EraseVADNode(VAD_NODE *Node, ULONG Start)
 				Node1 = Node1->m_Left;
 			}
 			Node->m_Start = Node1->m_Start;
+			Node->m_Vad = Node1->m_Vad;
+			MoveNodeRefs(Node1, Node);
 			Node->m_Right = EraseVADNode(Node->m_Right, Node1->m_Start);
 		}
 		else if (Node->m_Left) {
-			ReplaceParent(Node, Node->m_Left);
+			VAD_NODE *Child = Node->m_Left;
+			Node->m_Start = Child->m_Start;
+			Node->m_Vad = Child->m_Vad;
+			MoveNodeRefs(Child, Node);
+			ExFreePool(Child);
+			Node->m_Left = nullptr;
 		}
 		else if (Node->m_Right) {
-			ReplaceParent(Node, Node->m_Right);
+			VAD_NODE *Child = Node->m_Right;
+			Node->m_Start = Child->m_Start;
+			Node->m_Vad = Child->m_Vad;
+			MoveNodeRefs(Child, Node);
+			ExFreePool(Child);
+			Node->m_Right = nullptr;
 		}
 		else {
+			if (Node == MiFirstVad) {
+				MiFirstVad = nullptr; // set to the parent node, if any, by the caller
+			}
 			ExFreePool(Node);
 			Node = nullptr;
 		}
@@ -332,6 +351,9 @@ static VAD_NODE *SplitVAD(VAD_NODE *Node, ULONG OffsetInVad)
 		return InsertedVad;
 	}
 
+	// The insertion failed, so undo the resize done above
+	Old_Vad.m_Size = OffsetInVad + NewVad.m_Size;
+
 	return nullptr;
 }
 
@@ -401,7 +423,7 @@ static VAD_NODE *CarveVADRange(ULONG Start, ULONG Size)
 		SplitAtBeginning = TRUE;
 	}
 
-	VAD_NODE *EndVad = GetVADNode(TargetEnd);
+	VAD_NODE *EndVad = GetVADNode(TargetEnd - 1);
 	if (TargetEnd != (EndVad->m_Vad.m_Start + EndVad->m_Vad.m_Size)) {
 		EndVad = SplitVAD(EndVad, TargetEnd - EndVad->m_Vad.m_Start);
 		if (EndVad == nullptr) {
@@ -428,7 +450,7 @@ static VAD_NODE *MergeAdjacentVAD(VAD_NODE *Node)
 		Node = GetVADNode(Start);
 	}
 
-	if (Node != GetVADNode(LOWEST_USER_ADDRESS)) {
+	if (Node != MiFirstVad) {
 		VAD_NODE *PrevNode = GetPrevVAD(Node);
 		if (PrevNode->m_Vad.CanBeMergedWith(Node->m_Vad)) {
 			PrevNode->m_Vad.m_Size += Node->m_Vad.m_Size;
@@ -529,7 +551,7 @@ BOOLEAN ConstructVAD(ULONG Start, ULONG Size, ULONG Protect)
 	// or previous VADs are free. We are just going to iterate forward and backward until we find one.
 
 	VAD_NODE *Node = GetNextVAD(CarvedNode);
-	VAD_NODE *NodeBegin = GetVADNode(LOWEST_USER_ADDRESS);
+	VAD_NODE *NodeBegin = MiFirstVad;
 	VAD_NODE *NodeEnd = nullptr;
 
 	while (Node != NodeEnd) {
@@ -579,7 +601,7 @@ BOOLEAN DestructVAD(ULONG Addr, ULONG Size)
 	}
 
 	// If we free an entire VAD, GetPrevVAD(CarvedNode) will be the freed VAD. If it is not, we'll do a standard search
-	VAD_NODE *NodeBegin = GetVADNode(LOWEST_USER_ADDRESS);
+	VAD_NODE *NodeBegin = MiFirstVad;
 	VAD_NODE *PrevNode = GetPrevVAD(CarvedNode);
 	if ((CarvedNode != NodeBegin) && (PrevNode->m_Vad.m_Type == Free)) {
 		MiLastFree = PrevNode;
