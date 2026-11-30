@@ -409,7 +409,11 @@ NTSTATUS ObpReferenceObjectByName(POBJECT_ATTRIBUTES ObjectAttributes, POBJECT_T
 
 VOID XBOXAPI ObpDeleteSymbolicLink(PVOID Object)
 {
-	RIP_UNIMPLEMENTED();
+	// IoCreateSymbolicLink stores a referenced pointer to the target object in LinkTargetObject, so release that reference now
+	PVOID TargetObject = ((POBJECT_SYMBOLIC_LINK)Object)->LinkTargetObject;
+	if (TargetObject) {
+		ObfDereferenceObject(TargetObject);
+	}
 }
 
 VOID ObpDetachNamedObject(PVOID Object, KIRQL OldIrql)

@@ -240,7 +240,7 @@ EXPORTNUM(66) NTSTATUS XBOXAPI IoCreateFile
 			return STATUS_INVALID_PARAMETER;
 		}
 
-		if ((CreateOptions & FILE_DIRECTORY_FILE) && !(CreateOptions & FILE_NON_DIRECTORY_FILE) && (CreateOptions & ~(FILE_DIRECTORY_FILE |
+		if ((CreateOptions & FILE_DIRECTORY_FILE) && !(CreateOptions & FILE_NON_DIRECTORY_FILE) && ((CreateOptions & ~(FILE_DIRECTORY_FILE |
 				FILE_SYNCHRONOUS_IO_ALERT |
 				FILE_SYNCHRONOUS_IO_NONALERT |
 				FILE_WRITE_THROUGH |
@@ -252,7 +252,7 @@ EXPORTNUM(66) NTSTATUS XBOXAPI IoCreateFile
 				FILE_OPEN_REPARSE_POINT))
 			|| ((Disposition != FILE_CREATE)
 				&& (Disposition != FILE_OPEN)
-				&& (Disposition != FILE_OPEN_IF))
+				&& (Disposition != FILE_OPEN_IF)))
 			) {
 			return STATUS_INVALID_PARAMETER;
 		}
@@ -470,6 +470,25 @@ EXPORTNUM(68) VOID XBOXAPI IoDeleteDevice
 	}
 }
 
+EXPORTNUM(69) NTSTATUS XBOXAPI IoDeleteSymbolicLink
+(
+	PSTRING SymbolicLinkName
+)
+{
+	OBJECT_ATTRIBUTES ObjectAttributes;
+	InitializeObjectAttributes(&ObjectAttributes, SymbolicLinkName, OBJ_CASE_INSENSITIVE, nullptr);
+
+	PVOID SymbolicLinkObject;
+	NTSTATUS Status = ObpReferenceObjectByName(&ObjectAttributes, &ObSymbolicLinkObjectType, nullptr, &SymbolicLinkObject);
+	if (NT_SUCCESS(Status)) {
+		// IoCreateSymbolicLink creates the link with OBJ_PERMANENT, so remove the flag to detach it from the namespace. Dropping our reference then deletes it
+		ObMakeTemporaryObject(SymbolicLinkObject);
+		ObfDereferenceObject(SymbolicLinkObject);
+	}
+
+	return Status;
+}
+
 EXPORTNUM(72) VOID XBOXAPI IoFreeIrp
 (
 	PIRP Irp
@@ -576,6 +595,62 @@ EXPORTNUM(80) VOID XBOXAPI IoSetShareAccess
 		ShareAccess->SharedWrite = 0;
 		ShareAccess->SharedDelete = 0;
 	}
+}
+
+// The StartIo routines below are called at or below DISPATCH_LEVEL, and invoke DriverStartIo at DISPATCH_LEVEL. There are no cancel routines on the xbox
+
+static VOID IopStartNextPacket(PDEVICE_OBJECT DeviceObject, PKDEVICE_QUEUE_ENTRY DeviceQueueEntry)
+{
+	if (DeviceQueueEntry) {
+		PIRP Irp = CONTAINING_RECORD(DeviceQueueEntry, IRP, Tail.Overlay.DeviceQueueEntry);
+		DeviceObject->CurrentIrp = Irp;
+		DeviceObject->DriverObject->DriverStartIo(DeviceObject, Irp);
+	}
+	else {
+		DeviceObject->CurrentIrp = nullptr;
+	}
+}
+
+EXPORTNUM(81) VOID XBOXAPI IoStartNextPacket
+(
+	PDEVICE_OBJECT DeviceObject
+)
+{
+	KIRQL OldIrql = KeRaiseIrqlToDpcLevel();
+	IopStartNextPacket(DeviceObject, KeRemoveDeviceQueue(&DeviceObject->DeviceQueue));
+	KfLowerIrql(OldIrql);
+}
+
+EXPORTNUM(82) VOID XBOXAPI IoStartNextPacketByKey
+(
+	PDEVICE_OBJECT DeviceObject,
+	ULONG Key
+)
+{
+	KIRQL OldIrql = KeRaiseIrqlToDpcLevel();
+	IopStartNextPacket(DeviceObject, KeRemoveByKeyDeviceQueue(&DeviceObject->DeviceQueue, Key));
+	KfLowerIrql(OldIrql);
+}
+
+EXPORTNUM(83) VOID XBOXAPI IoStartPacket
+(
+	PDEVICE_OBJECT DeviceObject,
+	PIRP Irp,
+	PULONG Key
+)
+{
+	KIRQL OldIrql = KeRaiseIrqlToDpcLevel();
+
+	PKDEVICE_QUEUE_ENTRY DeviceQueueEntry = &Irp->Tail.Overlay.DeviceQueueEntry;
+	BOOLEAN Inserted = Key ? KeInsertByKeyDeviceQueue(&DeviceObject->DeviceQueue, DeviceQueueEntry, *Key) :
+		KeInsertDeviceQueue(&DeviceObject->DeviceQueue, DeviceQueueEntry);
+	if (Inserted == FALSE) {
+		// The device was idle, so start the request now. Otherwise, the driver will start it with IoStartNextPacket(ByKey) when it finishes the current one
+		DeviceObject->CurrentIrp = Irp;
+		DeviceObject->DriverObject->DriverStartIo(DeviceObject, Irp);
+	}
+
+	KfLowerIrql(OldIrql);
 }
 
 EXPORTNUM(86) NTSTATUS FASTCALL IofCallDriver
