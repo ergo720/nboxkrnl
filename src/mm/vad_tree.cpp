@@ -203,6 +203,7 @@ static VAD_NODE *EraseVADNode(VAD_NODE *Node, ULONG Start)
 				Node1 = Node1->m_Left;
 			}
 			Node->m_Start = Node1->m_Start;
+			Node->m_Vad = Node1->m_Vad;
 			Node->m_Right = EraseVADNode(Node->m_Right, Node1->m_Start);
 		}
 		else if (Node->m_Left) {
