@@ -265,7 +265,7 @@ ULONG KernelThunkTable[379] =
 	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&NtSetEvent),                              // 0x00E1 (225)
 	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&NtSetInformationFile),                    // 0x00E2 (226)
 	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&NtSetIoCompletion),                       // 0x00E3 (227)
-	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&NtSetSystemTime),                         // 0x00E4 (228)
+	(ULONG)FUNC(&NtSetSystemTime),                         // 0x00E4 (228)
 	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&NtSetTimerEx),                            // 0x00E5 (229)
 	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&NtSignalAndWaitForSingleObjectEx),        // 0x00E6 (230)
 	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&NtSuspendThread),                         // 0x00E7 (231)

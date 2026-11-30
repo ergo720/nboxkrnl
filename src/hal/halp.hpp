@@ -91,6 +91,7 @@ VOID HalpInitPIC();
 VOID HalpInitPIT();
 VOID HalpInitSMCstate();
 VOID HalpReadCmosTime(PTIME_FIELDS TimeFields);
+VOID HalpWriteCmosTime(PTIME_FIELDS TimeFields);
 VOID HalpCheckUnmaskedInt();
 VOID XBOXAPI HalpSciDpcRoutine(PKDPC Dpc, PVOID DeferredContext, PVOID SystemArgument1, PVOID SystemArgument2);
 VOID XBOXAPI HalpSmbusDpcRoutine(PKDPC Dpc, PVOID DeferredContext, PVOID SystemArgument1, PVOID SystemArgument2);
