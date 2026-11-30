@@ -240,7 +240,7 @@ EXPORTNUM(66) NTSTATUS XBOXAPI IoCreateFile
 			return STATUS_INVALID_PARAMETER;
 		}
 
-		if ((CreateOptions & FILE_DIRECTORY_FILE) && !(CreateOptions & FILE_NON_DIRECTORY_FILE) && (CreateOptions & ~(FILE_DIRECTORY_FILE |
+		if ((CreateOptions & FILE_DIRECTORY_FILE) && !(CreateOptions & FILE_NON_DIRECTORY_FILE) && ((CreateOptions & ~(FILE_DIRECTORY_FILE |
 				FILE_SYNCHRONOUS_IO_ALERT |
 				FILE_SYNCHRONOUS_IO_NONALERT |
 				FILE_WRITE_THROUGH |
@@ -252,7 +252,7 @@ EXPORTNUM(66) NTSTATUS XBOXAPI IoCreateFile
 				FILE_OPEN_REPARSE_POINT))
 			|| ((Disposition != FILE_CREATE)
 				&& (Disposition != FILE_OPEN)
-				&& (Disposition != FILE_OPEN_IF))
+				&& (Disposition != FILE_OPEN_IF)))
 			) {
 			return STATUS_INVALID_PARAMETER;
 		}
