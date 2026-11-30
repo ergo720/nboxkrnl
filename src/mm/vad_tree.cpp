@@ -402,7 +402,7 @@ static VAD_NODE *CarveVADRange(ULONG Start, ULONG Size)
 		SplitAtBeginning = TRUE;
 	}
 
-	VAD_NODE *EndVad = GetVADNode(TargetEnd);
+	VAD_NODE *EndVad = GetVADNode(TargetEnd - 1);
 	if (TargetEnd != (EndVad->m_Vad.m_Start + EndVad->m_Vad.m_Size)) {
 		EndVad = SplitVAD(EndVad, TargetEnd - EndVad->m_Vad.m_Start);
 		if (EndVad == nullptr) {
