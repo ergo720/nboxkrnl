@@ -23,6 +23,10 @@
 #include <assert.h>
 
 
+// The VAD node with the lowest start address, kept up to date by InsertVADNode and EraseVADNode so that GetFirstVAD doesn't
+// need to search the tree
+static VAD_NODE *MiFirstVad = nullptr;
+
 BOOLEAN VAD::CanBeMergedWith(const VAD &Next) const
 {
 	assert(m_Start + m_Size == Next.m_Start);
@@ -118,6 +122,10 @@ static VOID MoveNodeRefs(VAD_NODE *From, VAD_NODE *To)
 	if (MiLastFree == From) {
 		MiLastFree = To;
 	}
+
+	if (MiFirstVad == From) {
+		MiFirstVad = To;
+	}
 }
 
 static VOID ReplaceParent(VAD_NODE *Parent, VAD_NODE *Child)
@@ -146,6 +154,9 @@ static VAD_NODE *InsertVADNode(VAD_NODE *Node, ULONG Start, ULONG Size, VAD_TYPE
 			ExRaiseStatus(STATUS_NO_MEMORY);
 		}
 		Node->Init(Start, Size, Type, Protect);
+		if ((MiFirstVad == nullptr) || (Start < MiFirstVad->m_Start)) {
+			MiFirstVad = Node;
+		}
 		if (InsertedNode) {
 			*InsertedNode = Node;
 		}
@@ -206,6 +217,10 @@ static VAD_NODE *EraseVADNode(VAD_NODE *Node, ULONG Start)
 	}
 	else if (ret > 0) {
 		Node->m_Left = EraseVADNode(Node->m_Left, Start);
+		if (MiFirstVad == nullptr) {
+			// The erased node was the first one, and a leaf. Its parent, which is this node, is the new first node
+			MiFirstVad = Node;
+		}
 	}
 	else {
 		if (Node->m_Left && Node->m_Right) {
@@ -225,6 +240,9 @@ static VAD_NODE *EraseVADNode(VAD_NODE *Node, ULONG Start)
 			ReplaceParent(Node, Node->m_Right);
 		}
 		else {
+			if (Node == MiFirstVad) {
+				MiFirstVad = nullptr; // set to the parent node, if any, by the caller
+			}
 			ExFreePool(Node);
 			Node = nullptr;
 		}
@@ -253,6 +271,11 @@ static VAD_NODE *EraseVADNode(VAD_NODE *Node, ULONG Start)
 	}
 
 	return Node;
+}
+
+VAD_NODE *GetFirstVAD()
+{
+	return MiFirstVad;
 }
 
 VAD_NODE *GetNextVAD(VAD_NODE *Node)
@@ -444,7 +467,7 @@ static VAD_NODE *MergeAdjacentVAD(VAD_NODE *Node)
 		Node = GetVADNode(Start);
 	}
 
-	if (Node != GetVADNode(LOWEST_USER_ADDRESS)) {
+	if (Node != GetFirstVAD()) {
 		VAD_NODE *PrevNode = GetPrevVAD(Node);
 		if (PrevNode->m_Vad.CanBeMergedWith(Node->m_Vad)) {
 			PrevNode->m_Vad.m_Size += Node->m_Vad.m_Size;
@@ -545,7 +568,7 @@ BOOLEAN ConstructVAD(ULONG Start, ULONG Size, ULONG Protect)
 	// or previous VADs are free. We are just going to iterate forward and backward until we find one.
 
 	VAD_NODE *Node = GetNextVAD(CarvedNode);
-	VAD_NODE *NodeBegin = GetVADNode(LOWEST_USER_ADDRESS);
+	VAD_NODE *NodeBegin = GetFirstVAD();
 	VAD_NODE *NodeEnd = nullptr;
 
 	while (Node != NodeEnd) {
@@ -595,7 +618,7 @@ BOOLEAN DestructVAD(ULONG Addr, ULONG Size)
 	}
 
 	// If we free an entire VAD, GetPrevVAD(CarvedNode) will be the freed VAD. If it is not, we'll do a standard search
-	VAD_NODE *NodeBegin = GetVADNode(LOWEST_USER_ADDRESS);
+	VAD_NODE *NodeBegin = GetFirstVAD();
 	VAD_NODE *PrevNode = GetPrevVAD(CarvedNode);
 	if ((CarvedNode != NodeBegin) && (PrevNode->m_Vad.m_Type == Free)) {
 		MiLastFree = PrevNode;

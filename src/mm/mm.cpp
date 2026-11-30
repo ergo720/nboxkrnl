@@ -312,7 +312,7 @@ BOOLEAN MmInitSystem()
 		return FALSE;
 	}
 
-	MiLastFree = GetVADNode(LOWEST_USER_ADDRESS);
+	MiLastFree = GetFirstVAD();
 
 	return TRUE;
 }

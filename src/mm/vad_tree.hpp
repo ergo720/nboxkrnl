@@ -50,6 +50,8 @@ struct VAD_NODE {
 
 BOOLEAN InsertVADNode(ULONG Start, ULONG Size, VAD_TYPE Type, ULONG Protect, VAD_NODE **InsertedNode = nullptr);
 VOID EraseVADNode(ULONG Start);
+// Returns the VAD with the lowest start address in constant time
+VAD_NODE *GetFirstVAD();
 VAD_NODE *GetNextVAD(VAD_NODE *Node);
 VAD_NODE *GetPrevVAD(VAD_NODE *Node);
 VAD_NODE *GetVADNode(ULONG Start);
