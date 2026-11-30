@@ -675,6 +675,35 @@ EXPORTNUM(178) VOID XBOXAPI MmPersistContiguousMemory
 	MiUnlock(OldIrql);
 }
 
+EXPORTNUM(179) ULONG XBOXAPI MmQueryAddressProtect
+(
+	PVOID VirtualAddress
+)
+{
+	KIRQL OldIrql = MiLock();
+
+	ULONG Protect = 0;
+	PMMPTE Pte = GetPdeAddress(VirtualAddress);
+
+	if (Pte->Hw & PTE_VALID_MASK) {
+		if (!(Pte->Hw & PTE_PAGE_LARGE_MASK)) {
+			Pte = GetPteAddress(VirtualAddress);
+
+			if ((Pte->Hw & PTE_VALID_MASK) || // valid page
+				(Pte->Hw && ((ULONG_PTR)VirtualAddress <= HIGHEST_USER_ADDRESS))) { // guard page
+				Protect = MiConvertPteToPagePermissions(Pte->Hw);
+			}
+		}
+		else {
+			Protect = MiConvertPteToPagePermissions(Pte->Hw); // large page
+		}
+	}
+
+	MiUnlock(OldIrql);
+
+	return Protect;
+}
+
 EXPORTNUM(180) SIZE_T XBOXAPI MmQueryAllocationSize
 (
 	PVOID BaseAddress
@@ -721,6 +750,36 @@ EXPORTNUM(181) NTSTATUS XBOXAPI MmQueryStatistics
 	MiUnlock(OldIrql);
 
 	return STATUS_SUCCESS;
+}
+
+EXPORTNUM(182) VOID XBOXAPI MmSetAddressProtect
+(
+	PVOID BaseAddress,
+	ULONG NumberOfBytes,
+	ULONG NewProtect
+)
+{
+	assert(IS_PHYSICAL_ADDRESS(BaseAddress) || IS_SYSTEM_ADDRESS(BaseAddress));
+
+	MMPTE TempPte;
+	if (!NumberOfBytes || !MiConvertPageToSystemPtePermissions(NewProtect, &TempPte)) {
+		return;
+	}
+
+	KIRQL OldIrql = MiLock();
+
+	PMMPTE Pte = GetPteAddress(BaseAddress);
+	PMMPTE PteEnd = GetPteAddress((PBYTE)BaseAddress + NumberOfBytes - 1);
+
+	while (Pte <= PteEnd) {
+		if ((Pte->Hw & PTE_SYSTEM_PROTECTION_MASK) != TempPte.Hw) {
+			Pte->Hw = ((Pte->Hw & ~PTE_SYSTEM_PROTECTION_MASK) | TempPte.Hw);
+			MiFlushTlbForPage((PVOID)GetVAddrMappedByPte(Pte));
+		}
+		++Pte;
+	}
+
+	MiUnlock(OldIrql);
 }
 
 EXPORTNUM(374) PVOID XBOXAPI MmDbgAllocateMemory
