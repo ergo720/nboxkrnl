@@ -111,17 +111,28 @@ static VAD_NODE *RotateRL(VAD_NODE *Node)
 	return RotateL(Node);
 }
 
+// Erasing a node can move the VAD of another node to a different VAD_NODE, and free the old one. This redirects the global
+// node pointers from the old VAD_NODE to the new one, so that they keep pointing to the same VAD
+static VOID MoveNodeRefs(VAD_NODE *From, VAD_NODE *To)
+{
+	if (MiLastFree == From) {
+		MiLastFree = To;
+	}
+}
+
 static VOID ReplaceParent(VAD_NODE *Parent, VAD_NODE *Child)
 {
 	if (Parent->m_Left == Child) {
 		Parent->m_Start = Child->m_Start;
 		Parent->m_Vad = Child->m_Vad;
+		MoveNodeRefs(Child, Parent);
 		ExFreePool(Child);
 		Parent->m_Left = nullptr;
 	}
 	else if (Parent->m_Right == Child) {
 		Parent->m_Start = Child->m_Start;
 		Parent->m_Vad = Child->m_Vad;
+		MoveNodeRefs(Child, Parent);
 		ExFreePool(Child);
 		Parent->m_Right = nullptr;
 	}
@@ -204,6 +215,7 @@ static VAD_NODE *EraseVADNode(VAD_NODE *Node, ULONG Start)
 			}
 			Node->m_Start = Node1->m_Start;
 			Node->m_Vad = Node1->m_Vad;
+			MoveNodeRefs(Node1, Node);
 			Node->m_Right = EraseVADNode(Node->m_Right, Node1->m_Start);
 		}
 		else if (Node->m_Left) {
