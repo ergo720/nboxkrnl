@@ -128,24 +128,6 @@ static VOID MoveNodeRefs(VAD_NODE *From, VAD_NODE *To)
 	}
 }
 
-static VOID ReplaceParent(VAD_NODE *Parent, VAD_NODE *Child)
-{
-	if (Parent->m_Left == Child) {
-		Parent->m_Start = Child->m_Start;
-		Parent->m_Vad = Child->m_Vad;
-		MoveNodeRefs(Child, Parent);
-		ExFreePool(Child);
-		Parent->m_Left = nullptr;
-	}
-	else if (Parent->m_Right == Child) {
-		Parent->m_Start = Child->m_Start;
-		Parent->m_Vad = Child->m_Vad;
-		MoveNodeRefs(Child, Parent);
-		ExFreePool(Child);
-		Parent->m_Right = nullptr;
-	}
-}
-
 static VAD_NODE *InsertVADNode(VAD_NODE *Node, ULONG Start, ULONG Size, VAD_TYPE Type, ULONG Protect, VAD_NODE **InsertedNode)
 {
 	if (Node == nullptr) {
@@ -234,10 +216,20 @@ static VAD_NODE *EraseVADNode(VAD_NODE *Node, ULONG Start)
 			Node->m_Right = EraseVADNode(Node->m_Right, Node1->m_Start);
 		}
 		else if (Node->m_Left) {
-			ReplaceParent(Node, Node->m_Left);
+			VAD_NODE *Child = Node->m_Left;
+			Node->m_Start = Child->m_Start;
+			Node->m_Vad = Child->m_Vad;
+			MoveNodeRefs(Child, Node);
+			ExFreePool(Child);
+			Node->m_Left = nullptr;
 		}
 		else if (Node->m_Right) {
-			ReplaceParent(Node, Node->m_Right);
+			VAD_NODE *Child = Node->m_Right;
+			Node->m_Start = Child->m_Start;
+			Node->m_Vad = Child->m_Vad;
+			MoveNodeRefs(Child, Node);
+			ExFreePool(Child);
+			Node->m_Right = nullptr;
 		}
 		else {
 			if (Node == MiFirstVad) {
