@@ -88,6 +88,7 @@ static NTSTATUS XBOXAPI FatxIrpClose(PDEVICE_OBJECT DeviceObject, PIRP Irp);
 static NTSTATUS XBOXAPI FatxIrpRead(PDEVICE_OBJECT DeviceObject, PIRP Irp);
 static NTSTATUS XBOXAPI FatxIrpWrite(PDEVICE_OBJECT DeviceObject, PIRP Irp);
 static NTSTATUS XBOXAPI FatxIrpQueryInformation(PDEVICE_OBJECT DeviceObject, PIRP Irp);
+static NTSTATUS XBOXAPI FatxIrpFlushBuffers(PDEVICE_OBJECT DeviceObject, PIRP Irp);
 static NTSTATUS XBOXAPI FatxIrpQueryVolumeInformation(PDEVICE_OBJECT DeviceObject, PIRP Irp);
 static NTSTATUS XBOXAPI FatxIrpDeviceControl(PDEVICE_OBJECT DeviceObject, PIRP Irp);
 static NTSTATUS XBOXAPI FatxIrpCleanup(PDEVICE_OBJECT DeviceObject, PIRP Irp);
@@ -103,7 +104,7 @@ static DRIVER_OBJECT FatxDriverObject = {
 		FatxIrpWrite,                   // IRP_MJ_WRITE
 		FatxIrpQueryInformation,        // IRP_MJ_QUERY_INFORMATION
 		IopUnimplementedDeviceRequest,  // IRP_MJ_SET_INFORMATION
-		IopUnimplementedDeviceRequest,  // IRP_MJ_FLUSH_BUFFERS
+		FatxIrpFlushBuffers,            // IRP_MJ_FLUSH_BUFFERS
 		FatxIrpQueryVolumeInformation,  // IRP_MJ_QUERY_VOLUME_INFORMATION
 		IopUnimplementedDeviceRequest,  // IRP_MJ_DIRECTORY_CONTROL
 		IopUnimplementedDeviceRequest,  // IRP_MJ_FILE_SYSTEM_CONTROL
@@ -1036,6 +1037,20 @@ static NTSTATUS XBOXAPI FatxIrpQueryInformation(PDEVICE_OBJECT DeviceObject, PIR
 
 	Irp->IoStatus.Information = BytesWritten;
 	return FatxCompleteRequest(Irp, Status, VolumeExtension);
+}
+
+static NTSTATUS XBOXAPI FatxIrpFlushBuffers(PDEVICE_OBJECT DeviceObject, PIRP Irp)
+{
+	PFAT_VOLUME_EXTENSION VolumeExtension = (PFAT_VOLUME_EXTENSION)DeviceObject->DeviceExtension;
+
+	FatxVolumeLockShared(VolumeExtension);
+
+	if (VolumeExtension->Flags & FATX_VOLUME_DISMOUNTED) {
+		return FatxCompleteRequest(Irp, STATUS_VOLUME_DISMOUNTED, VolumeExtension);
+	}
+
+	// Nothing to do: there is no file cache yet, and the host completes every write before the request completes
+	return FatxCompleteRequest(Irp, STATUS_SUCCESS, VolumeExtension);
 }
 
 static NTSTATUS XBOXAPI FatxIrpQueryVolumeInformation(PDEVICE_OBJECT DeviceObject, PIRP Irp)
