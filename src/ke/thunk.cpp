@@ -106,7 +106,7 @@ ULONG KernelThunkTable[379] =
 	(ULONG)FUNC(&IoCreateFile),                            // 0x0042 (66)
 	(ULONG)FUNC(&IoCreateSymbolicLink),                    // 0x0043 (67)
 	(ULONG)FUNC(&IoDeleteDevice),                          // 0x0044 (68)
-	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&IoDeleteSymbolicLink),                    // 0x0045 (69)
+	(ULONG)FUNC(&IoDeleteSymbolicLink),                    // 0x0045 (69)
 	(ULONG)VARIABLE(&IoDeviceObjectType),                  // 0x0046 (70)
 	(ULONG)VARIABLE(&IoFileObjectType),                    // 0x0047 (71)
 	(ULONG)FUNC(&IoFreeIrp),                               // 0x0048 (72)
