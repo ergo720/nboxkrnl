@@ -333,6 +333,9 @@ static VAD_NODE *SplitVAD(VAD_NODE *Node, ULONG OffsetInVad)
 		return InsertedVad;
 	}
 
+	// The insertion failed, so undo the resize done above
+	Old_Vad.m_Size = OffsetInVad + NewVad.m_Size;
+
 	return nullptr;
 }
 
