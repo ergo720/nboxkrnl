@@ -383,7 +383,7 @@ ULONG KernelThunkTable[379] =
 	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&XcPKGetKeyLen),                           // 0x0157 (343)
 	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&XcVerifyPKCS1Signature),                  // 0x0158 (344)
 	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&XcModExp),                                // 0x0159 (345)
-	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&XcDESKeyParity),                          // 0x015A (346)
+	(ULONG)FUNC(&XcDESKeyParity),                          // 0x015A (346)
 	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&XcKeyTable),                              // 0x015B (347)
 	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&XcBlockCrypt),                            // 0x015C (348)
 	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&XcBlockCryptCBC),                         // 0x015D (349)

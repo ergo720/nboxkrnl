@@ -50,6 +50,23 @@ VOID XBOXAPI JumpedSHAFinal
 	A_SHAFinal((PSHA_CTX)pbSHAContext, (PULONG)pbDigest);
 }
 
+VOID XBOXAPI JumpedDESKeyParity
+(
+	PUCHAR pbKey,
+	ULONG dwKeyLength
+)
+{
+	// DES uses the lowest bit of every key byte as the parity bit, and requires odd parity
+	for (ULONG i = 0; i < dwKeyLength; ++i) {
+		UCHAR Byte = pbKey[i] & 0xFE;
+		UCHAR NumOfOnes = 0;
+		for (UCHAR Bits = Byte; Bits; Bits >>= 1) {
+			NumOfOnes += Bits & 1;
+		}
+		pbKey[i] = Byte | ((NumOfOnes & 1) ? 0 : 1);
+	}
+}
+
 
  /* This struct contains the original crypto functions exposed by the kernel */
 const CRYPTO_VECTOR DefaultCryptoStruct = {
@@ -64,7 +81,7 @@ const CRYPTO_VECTOR DefaultCryptoStruct = {
 	nullptr,
 	nullptr,
 	nullptr,
-	nullptr,
+	JumpedDESKeyParity,
 	nullptr,
 	nullptr,
 	nullptr,
@@ -99,6 +116,15 @@ EXPORTNUM(337) VOID XBOXAPI XcSHAFinal
 )
 {
 	UpdatedCryptoStruct.pXcSHAFinal(pbSHAContext, pbDigest);
+}
+
+EXPORTNUM(346) VOID XBOXAPI XcDESKeyParity
+(
+	PUCHAR pbKey,
+	ULONG dwKeyLength
+)
+{
+	UpdatedCryptoStruct.pXcDESKeyParity(pbKey, dwKeyLength);
 }
 
 // Source: Cxbx-Reloaded
