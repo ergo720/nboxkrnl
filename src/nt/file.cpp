@@ -39,6 +39,50 @@ EXPORTNUM(190) NTSTATUS XBOXAPI NtCreateFile
 	return IoCreateFile(FileHandle, DesiredAccess, ObjectAttributes, IoStatusBlock, AllocationSize, FileAttributes, ShareAccess, CreateDisposition, CreateOptions, 0);
 }
 
+EXPORTNUM(198) NTSTATUS XBOXAPI NtFlushBuffersFile
+(
+	HANDLE FileHandle,
+	PIO_STATUS_BLOCK IoStatusBlock
+)
+{
+	PFILE_OBJECT FileObject;
+	NTSTATUS Status = ObReferenceObjectByHandle(FileHandle, &IoFileObjectType, (PVOID *)&FileObject);
+	if (!NT_SUCCESS(Status)) {
+		return Status;
+	}
+
+	BOOLEAN IsSynchronousIo;
+	if (FileObject->Flags & FO_SYNCHRONOUS_IO) {
+		IopAcquireSynchronousFileLock(FileObject);
+		IsSynchronousIo = TRUE;
+	}
+	else {
+		IsSynchronousIo = FALSE;
+		RIP_API_MSG("Asynchronous IO is not supported");
+	}
+
+	PDEVICE_OBJECT DeviceObject = FileObject->DeviceObject;
+
+	PIRP Irp = IoAllocateIrp(DeviceObject->StackSize);
+	if (!Irp) {
+		return IopCleanupFailedIrpAllocation(FileObject, nullptr);
+	}
+	Irp->Tail.Overlay.OriginalFileObject = FileObject;
+	Irp->Tail.Overlay.Thread = (PETHREAD)KeGetCurrentThread();
+	if (IsSynchronousIo) {
+		Irp->UserIosb = IoStatusBlock;
+	}
+	Irp->Flags |= (IRP_SYNCHRONOUS_API | IRP_DEFER_IO_COMPLETION);
+
+	PIO_STACK_LOCATION IrpStackPointer = IoGetNextIrpStackLocation(Irp);
+	IrpStackPointer->MajorFunction = IRP_MJ_FLUSH_BUFFERS;
+	IrpStackPointer->FileObject = FileObject;
+
+	FileObject->Event.Header.SignalState = 0;
+
+	return IopSynchronousService(DeviceObject, Irp, FileObject, TRUE, IsSynchronousIo);
+}
+
 EXPORTNUM(202) NTSTATUS XBOXAPI NtOpenFile
 (
 	PHANDLE FileHandle,
