@@ -123,8 +123,8 @@ static VOID XdvdfsDeleteVolume(PDEVICE_OBJECT DeviceObject)
 	// NOTE: we never delete the HDD TargetDeviceObject
 	PDEVICE_OBJECT CdRomDeviceObject = VolumeExtension->TargetDeviceObject;
 	ULONG DeviceObjectHasName = DeviceObject->Flags & DO_DEVICE_HAS_NAME;
-	assert(VolumeExtension->Dismounted);
-	assert(VolumeExtension->TargetDeviceObject);
+	NT_ASSERT(VolumeExtension->Dismounted);
+	NT_ASSERT(VolumeExtension->TargetDeviceObject);
 
 	// Set DeletePending flag so that new open requests in IoParseDevice will now fail
 	IoDeleteDevice(DeviceObject);
@@ -317,14 +317,14 @@ ByPassPathCheck:
 
 		POBJECT_SYMBOLIC_LINK SymbolicLink;
 		NTSTATUS Status = ObpReferenceObjectByName(ObjectAttributes, &ObSymbolicLinkObjectType, nullptr, (PVOID *)&SymbolicLink);
-		assert(SymbolicLink && NT_SUCCESS(Status));
+		NT_ASSERT(SymbolicLink && NT_SUCCESS(Status));
 		USHORT SymbolicLinkLength = GetObjDirInfoHeader(SymbolicLink)->Name.Length, Offset = 0;
-		assert(ObjectAttributes->ObjectName->Length == SymbolicLinkLength);
+		NT_ASSERT(ObjectAttributes->ObjectName->Length == SymbolicLinkLength);
 		ObjectAttributes->ObjectName->Length = ObjectAttributesLength;
 		USHORT ResolvedSymbolicLinkLength = SymbolicLink->LinkTarget.Length;
 
 		if (SymbolicLinkLength != FullPath.Length) {
-			assert(FullPath.Length > SymbolicLinkLength);
+			NT_ASSERT(FullPath.Length > SymbolicLinkLength);
 			if ((SymbolicLink->LinkTarget.Buffer[ResolvedSymbolicLinkLength - 1] == OB_PATH_DELIMITER) &&
 				(FullPath.Buffer[SymbolicLinkLength] == OB_PATH_DELIMITER)) {
 				Offset = 1;

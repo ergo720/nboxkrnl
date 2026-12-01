@@ -105,9 +105,9 @@ EXPORTNUM(109) VOID XBOXAPI KeInitializeInterrupt
 	PCHAR InterruptPatchedCode = (PCHAR)&Interrupt->DispatchCode[0];
 	memcpy(InterruptPatchedCode, KiInterruptEntryCode, sizeof(KiInterruptEntryCode));
 	PULONG PatchedInterruptOffset = (PULONG)&InterruptPatchedCode[0x32];
-	assert(*PatchedInterruptOffset == 0);
+	NT_ASSERT(*PatchedInterruptOffset == 0);
 	*PatchedInterruptOffset = (ULONG)Interrupt;
 	PULONG PatchedHalpInterruptCommonOffset = (PULONG)&InterruptPatchedCode[0x37];
-	assert(*PatchedHalpInterruptCommonOffset == 0);
+	NT_ASSERT(*PatchedHalpInterruptCommonOffset == 0);
 	*PatchedHalpInterruptCommonOffset = (ULONG)&HalpInterruptCommon;
 }

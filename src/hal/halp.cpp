@@ -186,7 +186,7 @@ static VOID HalpReadSciInterruptReasonCompletion()
 
 static VOID HalpReadSciInterruptReason()
 {
-	assert(KeGetCurrentIrql() == DISPATCH_LEVEL);
+	NT_ASSERT(KeGetCurrentIrql() == DISPATCH_LEVEL);
 	HalpSmbusHandlerRoutine = HalpReadSciInterruptReasonCompletion;
 	HalpExecuteReadSmbusCycle(SMC_READ_ADDR, SMC_COMMAND_INTERRUPT_REASON, FALSE);
 }

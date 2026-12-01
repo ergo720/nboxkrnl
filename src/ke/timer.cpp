@@ -87,7 +87,7 @@ ULONG KiComputeTimerTableIndex(ULONGLONG DueTime)
 static BOOLEAN KiInsertTimerInTimerTable(LARGE_INTEGER RelativeTime, LARGE_INTEGER CurrentTime, PKTIMER Timer)
 {
 	// NOTE: RelativeTime must be negative, it's the 100ns time increments before the timer is due
-	assert(RelativeTime.QuadPart < 0);
+	NT_ASSERT(RelativeTime.QuadPart < 0);
 
 	Timer->DueTime.QuadPart = CurrentTime.QuadPart - RelativeTime.QuadPart;
 	PLIST_ENTRY ListHead = &KiTimerTableListHead[KiComputeTimerTableIndex(Timer->DueTime.QuadPart)];
@@ -257,7 +257,7 @@ ProcessDpcs:
 		}
 
 		if (DpcCalls == MAX_TIMER_DPCS) {
-			assert(KeGetCurrentIrql() == DISPATCH_LEVEL);
+			NT_ASSERT(KeGetCurrentIrql() == DISPATCH_LEVEL);
 			goto ProcessDpcs;
 		}
 
@@ -365,7 +365,7 @@ static VOID KiCheckTimerTable (ULARGE_INTEGER CurrentTime)
 
 VOID XBOXAPI KiTimerExpiration(PKDPC Dpc, PVOID DeferredContext, PVOID SystemArgument1, PVOID SystemArgument2)
 {
-	assert(KeGetCurrentIrql() == DISPATCH_LEVEL);
+	NT_ASSERT(KeGetCurrentIrql() == DISPATCH_LEVEL);
 
 	ULARGE_INTEGER InterruptTime{ .QuadPart = KeQueryInterruptTime() };
 	DWORD OldKeTickCount = (ULONG_PTR)(SystemArgument1);

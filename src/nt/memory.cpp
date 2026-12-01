@@ -331,7 +331,7 @@ EXPORTNUM(184) NTSTATUS XBOXAPI NtAllocateVirtualMemory
 	if (UpdatePteProtections) {
 		ULONG TempProtect;
 		NTSTATUS Status = NtProtectVirtualMemory((PVOID *)&AlignedCapturedBase, &AlignedCapturedSize, Protect, &TempProtect); // can't fail
-		assert(NT_SUCCESS(Status));
+		NT_ASSERT(NT_SUCCESS(Status));
 	}
 
 	return STATUS_SUCCESS;

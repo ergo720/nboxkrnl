@@ -162,7 +162,7 @@ VOID KeInitializeThread(PKTHREAD Thread, PVOID KernelStack, ULONG KernelStackSiz
 template<bool AddToTail>
 static VOID FASTCALL KiAddThreadToReadyList(PKTHREAD Thread)
 {
-	assert(KeGetCurrentIrql() == DISPATCH_LEVEL);
+	NT_ASSERT(KeGetCurrentIrql() == DISPATCH_LEVEL);
 
 	Thread->State = Ready;
 	if constexpr (AddToTail) {
@@ -267,7 +267,7 @@ DWORD __declspec(naked) KiSwapThreadContext()
 
 static PKTHREAD XBOXAPI KiFindAndRemoveHighestPriorityThread(KPRIORITY LowPriority)
 {
-	assert(KeGetCurrentIrql() == DISPATCH_LEVEL);
+	NT_ASSERT(KeGetCurrentIrql() == DISPATCH_LEVEL);
 
 	KPRIORITY HighestPriority;
 	if (bit_scan_reverse((ULONG *)&HighestPriority, KiReadyThreadMask) == 0) {
@@ -279,7 +279,7 @@ static PKTHREAD XBOXAPI KiFindAndRemoveHighestPriorityThread(KPRIORITY LowPriori
 	}
 
 	PLIST_ENTRY ListHead = &KiReadyThreadLists[HighestPriority];
-	assert(ListHead->Flink);
+	NT_ASSERT(ListHead->Flink);
 
 	PKTHREAD Thread = CONTAINING_RECORD(ListHead->Flink, KTHREAD, WaitListEntry);
 	RemoveEntryList(&Thread->WaitListEntry);
@@ -292,7 +292,7 @@ static PKTHREAD XBOXAPI KiFindAndRemoveHighestPriorityThread(KPRIORITY LowPriori
 
 static VOID KiSetPriorityThread(PKTHREAD Thread, KPRIORITY NewPriority)
 {
-	assert(KeGetCurrentIrql() == DISPATCH_LEVEL);
+	NT_ASSERT(KeGetCurrentIrql() == DISPATCH_LEVEL);
 
 	KPRIORITY OldPriority = Thread->Priority;
 
@@ -359,7 +359,7 @@ static VOID KiSetPriorityThread(PKTHREAD Thread, KPRIORITY NewPriority)
 
 PKTHREAD XBOXAPI KiQuantumEnd()
 {
-	assert(KeGetCurrentIrql() == DISPATCH_LEVEL);
+	NT_ASSERT(KeGetCurrentIrql() == DISPATCH_LEVEL);
 
 	PKTHREAD Thread = KeGetCurrentThread();
 
@@ -397,7 +397,7 @@ PKTHREAD XBOXAPI KiQuantumEnd()
 
 VOID KiAdjustQuantumThread()
 {
-	assert(KeGetCurrentIrql() == DISPATCH_LEVEL);
+	NT_ASSERT(KeGetCurrentIrql() == DISPATCH_LEVEL);
 
 	PKTHREAD Thread = KeGetCurrentThread();
 

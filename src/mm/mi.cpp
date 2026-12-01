@@ -53,7 +53,7 @@ PageType MiInsertPageInFreeListNoBusy(PFN_NUMBER Pfn)
 	* head f=end,b=end                            remove PFN 0
 	*/
 
-	assert(Pfn <= MiHighestPage);
+	NT_ASSERT(Pfn <= MiHighestPage);
 
 	PFN_COUNT ListIdx = GetPfnListIdx(Pfn);
 	USHORT EncodedPfn = EncodeFreePfn(Pfn);
@@ -75,7 +75,7 @@ PageType MiInsertPageInFreeListNoBusy(PFN_NUMBER Pfn)
 		PrevPf->Free.Flink = EncodedPfn;
 		Region->FreeListHead[ListIdx].Blink = EncodedPfn;
 
-		assert(GetPfnListIdx(PrevPfnIdx) == ListIdx);
+		NT_ASSERT(GetPfnListIdx(PrevPfnIdx) == ListIdx);
 	}
 	else {
 		Region->FreeListHead[ListIdx].Flink = EncodedPfn;
@@ -97,7 +97,7 @@ VOID MiInsertPageInFreeList(PFN_NUMBER Pfn)
 
 VOID MiInsertPageRangeInFreeListNoBusy(PFN_NUMBER Pfn, PFN_NUMBER PfnEnd)
 {
-	assert(Pfn <= PfnEnd);
+	NT_ASSERT(Pfn <= PfnEnd);
 
 	for (PFN_NUMBER Pfn1 = Pfn; Pfn1 <= PfnEnd; ++Pfn1) {
 		MiInsertPageInFreeListNoBusy(Pfn1);
@@ -115,7 +115,7 @@ PXBOX_PFN MiRemovePageFromFreeList(PFN_NUMBER Pfn)
 	* head f=end,b=end                            remove PFN 0
 	*/
 
-	assert(Pfn <= MiHighestPage);
+	NT_ASSERT(Pfn <= MiHighestPage);
 
 	PFN_COUNT ListIdx = GetPfnListIdx(Pfn);
 	PXBOX_PFN Pf = GetPfnElement(Pfn);
@@ -127,7 +127,7 @@ PXBOX_PFN MiRemovePageFromFreeList(PFN_NUMBER Pfn)
 		Region = &MiRetailRegion;
 	}
 
-	assert(Pf->Busy.Busy == 0);
+	NT_ASSERT(Pf->Busy.Busy == 0);
 
 	if ((Pf->Free.Flink == PFN_LIST_END) && (Pf->Free.Blink == PFN_LIST_END)) {
 		// This is the only element remaining in the list
@@ -144,7 +144,7 @@ PXBOX_PFN MiRemovePageFromFreeList(PFN_NUMBER Pfn)
 		PXBOX_PFN PrevPf = GetPfnElement(PrevPfnIdx);
 		PrevPf->Free.Flink = PFN_LIST_END;
 
-		assert(GetPfnListIdx(PrevPfnIdx) == ListIdx);
+		NT_ASSERT(GetPfnListIdx(PrevPfnIdx) == ListIdx);
 	}
 	else if (Pf->Free.Blink == PFN_LIST_END) {
 		// This is the first element, so update Flink of head
@@ -155,7 +155,7 @@ PXBOX_PFN MiRemovePageFromFreeList(PFN_NUMBER Pfn)
 		PXBOX_PFN NextPf = GetPfnElement(NextPfnIdx);
 		NextPf->Free.Blink = PFN_LIST_END;
 
-		assert(GetPfnListIdx(NextPfnIdx) == ListIdx);
+		NT_ASSERT(GetPfnListIdx(NextPfnIdx) == ListIdx);
 	}
 	else {
 		// The element is in the middle of the list
@@ -169,8 +169,8 @@ PXBOX_PFN MiRemovePageFromFreeList(PFN_NUMBER Pfn)
 		PrevPf->Free.Flink = Pf->Free.Flink;
 		NextPf->Free.Blink = Pf->Free.Blink;
 
-		assert(GetPfnListIdx(PrevPfnIdx) == ListIdx);
-		assert(GetPfnListIdx(NextPfnIdx) == ListIdx);
+		NT_ASSERT(GetPfnListIdx(PrevPfnIdx) == ListIdx);
+		NT_ASSERT(GetPfnListIdx(NextPfnIdx) == ListIdx);
 	}
 
 	--Region->PagesAvailable;
@@ -181,7 +181,7 @@ PXBOX_PFN MiRemovePageFromFreeList(PFN_NUMBER Pfn)
 
 VOID MiRemovePageFromFreeList(PFN_NUMBER Pfn, PageType BusyType, PMMPTE Pte)
 {
-	assert((BusyType != SystemPageTable) && (BusyType != VirtualPageTable));
+	NT_ASSERT((BusyType != SystemPageTable) && (BusyType != VirtualPageTable));
 
 	PXBOX_PFN Pf = MiRemovePageFromFreeList(Pfn);
 	Pf->Busy.Busy = 1;
@@ -200,7 +200,7 @@ VOID MiRemoveAndZeroPageFromFreeList(PFN_NUMBER Pfn, PageType BusyType, PMMPTE P
 {
 	// NOTE: "Pte" is the PTE that maps the page with a physical address mapped by "Pfn"
 
-	assert((BusyType != SystemPageTable) && (BusyType != VirtualPageTable));
+	NT_ASSERT((BusyType != SystemPageTable) && (BusyType != VirtualPageTable));
 
 	PXBOX_PFN Pf = MiRemovePageFromFreeList(Pfn);
 	Pf->Busy.Busy = 1;
@@ -222,7 +222,7 @@ VOID MiRemoveAndZeroPageTableFromFreeList(PFN_NUMBER Pfn, PageType BusyType, PMM
 {
 	// NOTE: "Pde" is the PDE that maps the page table with a physical address mapped by "Pfn"
 
-	assert((BusyType == SystemPageTable) || (BusyType == VirtualPageTable));
+	NT_ASSERT((BusyType == SystemPageTable) || (BusyType == VirtualPageTable));
 
 	PXBOX_PFN Pf = MiRemovePageFromFreeList(Pfn);
 	Pf->PtPageFrame.Busy = 1;
@@ -269,7 +269,7 @@ PFN_NUMBER MiRemoveDevkitPageFromFreeList()
 PFN_NUMBER MiRemoveAnyPageFromFreeList()
 {
 	// The caller should have already checked that we have enough free pages available
-	assert(MiTotalPagesAvailable);
+	NT_ASSERT(MiTotalPagesAvailable);
 
 	for (PFN_COUNT ListIdx = 0; ListIdx < PFN_NUM_LISTS; ++ListIdx) {
 		if (MiRetailRegion.FreeListHead[ListIdx].Blink != PFN_LIST_END) {
@@ -335,7 +335,7 @@ BOOLEAN MiConvertPageToPtePermissions(ULONG Protect, PMMPTE Pte)
 		Mask |= PTE_WRITE_THROUGH_MASK;
 	}
 
-	assert((Mask & ~(PTE_VALID_PROTECTION_MASK)) == 0); // ensure that we've created a valid permission mask
+	NT_ASSERT((Mask & ~(PTE_VALID_PROTECTION_MASK)) == 0); // ensure that we've created a valid permission mask
 
 	Pte->Hw = Mask;
 
@@ -513,7 +513,7 @@ PMMPTE MiReservePtes(PPTEREGION PteRegion, ULONG NumberOfPtes)
 		ULONG PtAddr = PtPfn << PAGE_SHIFT;
 		PMMPTE PtPde = GetPdeAddress(PteRegion->Next4MiBlock);
 
-		assert(PtPde->Hw == 0);
+		NT_ASSERT(PtPde->Hw == 0);
 
 		WritePte(PtPde, ValidKernelPdeBits | PtAddr); // write pde for the new pt
 		MiRemoveAndZeroPageTableFromFreeList(PtPfn, SystemPageTable, PtPde);
@@ -601,8 +601,8 @@ ULONG MiFreeSystemMemory(PVOID BaseAddress, ULONG NumberOfBytes)
 		return 0;
 	}
 
-	assert(CHECK_ALIGNMENT((ULONG)BaseAddress, PAGE_SIZE)); // all starting addresses in the system region are page aligned
-	assert(IS_SYSTEM_ADDRESS(BaseAddress) || IS_DEVKIT_ADDRESS(BaseAddress));
+	NT_ASSERT(CHECK_ALIGNMENT((ULONG)BaseAddress, PAGE_SIZE)); // all starting addresses in the system region are page aligned
+	NT_ASSERT(IS_SYSTEM_ADDRESS(BaseAddress) || IS_DEVKIT_ADDRESS(BaseAddress));
 
 	KIRQL OldIrql = MiLock();
 

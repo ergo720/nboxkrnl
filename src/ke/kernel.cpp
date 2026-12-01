@@ -152,8 +152,8 @@ VOID KeSetSystemTime(PLARGE_INTEGER NewTime, PLARGE_INTEGER OldTime)
 	ULONG Hand, i;
 
 	/* Sanity checks */
-	assert((NewTime->u.HighPart & 0xF0000000) == 0);
-	assert(KeGetCurrentIrql() <= DISPATCH_LEVEL);
+	NT_ASSERT((NewTime->u.HighPart & 0xF0000000) == 0);
+	NT_ASSERT(KeGetCurrentIrql() <= DISPATCH_LEVEL);
 
 	/* Lock the dispatcher, and raise IRQL */
 	OldIrql = KeRaiseIrqlToDpcLevel();

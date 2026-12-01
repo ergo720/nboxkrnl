@@ -25,7 +25,7 @@
 
 BOOLEAN VAD::CanBeMergedWith(const VAD &Next) const
 {
-	assert(m_Start + m_Size == Next.m_Start);
+	NT_ASSERT(m_Start + m_Size == Next.m_Start);
 
 	if ((m_Type == Free) && (Next.m_Type == Free)) {
 		return TRUE;
@@ -338,8 +338,8 @@ static VAD_NODE *SplitVAD(VAD_NODE *Node, ULONG OffsetInVad)
 	VAD NewVad = Old_Vad; // make a copy of the vma
 
 	// Don't allow splitting at a boundary (CarveVAD ensures this)
-	assert(OffsetInVad < Old_Vad.m_Size);
-	assert(OffsetInVad > 0);
+	NT_ASSERT(OffsetInVad < Old_Vad.m_Size);
+	NT_ASSERT(OffsetInVad > 0);
 
 	Old_Vad.m_Size = OffsetInVad;
 	NewVad.m_Start += OffsetInVad;
@@ -362,19 +362,19 @@ static VAD_NODE *CarveVAD(ULONG Start, ULONG Size)
 	VAD_NODE *Node = GetVADNode(Start);
 
 	// Start address is outside the user region
-	assert(Node != nullptr);
+	NT_ASSERT(Node != nullptr);
 
 	VAD &Vad = Node->m_Vad;
 	ULONG OldSize = Vad.m_Size;
 
 	// Vad is already reserved
-	assert(Vad.m_Type == Free);
+	NT_ASSERT(Vad.m_Type == Free);
 
 	ULONG StartInVad = Start - Vad.m_Start; // start addr of the new vad after the split (existing one must be free)
 	ULONG EndInVad = StartInVad + Size; // end addr of new vad after the split
 
 	// Requested allocation doesn't fit inside the vad
-	assert(EndInVad <= Vad.m_Size);
+	NT_ASSERT(EndInVad <= Vad.m_Size);
 
 	BOOLEAN SplitAtEnd = FALSE;
 	if (EndInVad != Vad.m_Size) {
@@ -405,7 +405,7 @@ static VAD_NODE *CarveVAD(ULONG Start, ULONG Size)
 static VAD_NODE *CarveVADRange(ULONG Start, ULONG Size)
 {
 	ULONG TargetEnd = Start + Size;
-	assert(TargetEnd > Start);
+	NT_ASSERT(TargetEnd > Start);
 
 	VAD_NODE *BeginVad = GetVADNode(Start);
 	VAD &Vad = BeginVad->m_Vad;
@@ -592,7 +592,7 @@ VOID DestructVAD(ULONG Addr, ULONG Size)
 {
 	// As long as Addr and Size are sanitized by the caller and point to a reserved VAD that covers the specified range completely, this function will not fail
 	VAD_NODE *CarvedNode = CarveVADRange(Addr, Size);
-	assert(CarvedNode);
+	NT_ASSERT(CarvedNode);
 
 	ULONG TargetEnd = Addr + Size;
 	while (CarvedNode && (CarvedNode->m_Vad.m_Start < TargetEnd)) {

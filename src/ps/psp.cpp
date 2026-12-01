@@ -67,7 +67,7 @@ VOID PspCallThreadNotificationRoutines(PETHREAD eThread, BOOLEAN Create)
 
 VOID XBOXAPI PspTerminationRoutine(PKDPC Dpc, PVOID DpcContext, PVOID DpcArg0, PVOID DpcArg1)
 {
-	assert(KeGetCurrentIrql() == DISPATCH_LEVEL);
+	NT_ASSERT(KeGetCurrentIrql() == DISPATCH_LEVEL);
 
 	PLIST_ENTRY Entry = PspTerminationListHead.Flink;
 	while (Entry != &PspTerminationListHead) {

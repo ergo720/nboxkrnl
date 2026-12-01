@@ -322,9 +322,9 @@ EXPORTNUM(285) VOID XBOXAPI RtlFillMemoryUlong
 	ULONG Pattern
 )
 {
-	assert(Length);
-	assert((Length % sizeof(ULONG)) == 0); // Length must be a multiple of ULONG
-	assert(((ULONG_PTR)Destination % sizeof(ULONG)) == 0); // Destination must be 4-byte aligned
+	NT_ASSERT(Length);
+	NT_ASSERT((Length % sizeof(ULONG)) == 0); // Length must be a multiple of ULONG
+	NT_ASSERT(((ULONG_PTR)Destination % sizeof(ULONG)) == 0); // Destination must be 4-byte aligned
 
 	unsigned NumOfRepeats = Length / sizeof(ULONG);
 	PULONG d = (PULONG)Destination;

@@ -42,6 +42,8 @@
 #define EXPORTNUM(n)
 #define DLLEXPORT __declspec(dllexport)
 
+#define NT_ASSERT(expression) assert(expression)
+
 #define DBG_UNREFERENCED_LOCAL_VARIABLE(L) ((void)(L))
 
 #define ANSI_NULL ((CHAR)0)

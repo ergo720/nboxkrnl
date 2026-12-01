@@ -341,8 +341,8 @@ static VOID FatxDeleteVolume(PDEVICE_OBJECT DeviceObject)
 	// NOTE: we never delete the HDD TargetDeviceObject
 	PDEVICE_OBJECT HddDeviceObject = VolumeExtension->CacheExtension.TargetDeviceObject;
 	ULONG DeviceObjectHasName = DeviceObject->Flags & DO_DEVICE_HAS_NAME;
-	assert(VolumeExtension->Flags & FATX_VOLUME_DISMOUNTED);
-	assert(VolumeExtension->CacheExtension.TargetDeviceObject);
+	NT_ASSERT(VolumeExtension->Flags & FATX_VOLUME_DISMOUNTED);
+	NT_ASSERT(VolumeExtension->CacheExtension.TargetDeviceObject);
 
 	// Set DeletePending flag so that new open requests in IoParseDevice will now fail
 	IoDeleteDevice(DeviceObject);
@@ -375,7 +375,7 @@ static NTSTATUS XBOXAPI FatxCompletionRoutine(DEVICE_OBJECT *DeviceObject, IRP *
 	}
 
 	PIO_STACK_LOCATION IrpStackPointer = IoGetCurrentIrpStackLocation(Irp);
-	assert((IrpStackPointer->MajorFunction != IRP_MJ_READ) && (IrpStackPointer->MajorFunction != IRP_MJ_WRITE));
+	NT_ASSERT((IrpStackPointer->MajorFunction != IRP_MJ_READ) && (IrpStackPointer->MajorFunction != IRP_MJ_WRITE));
 
 	ExReleaseReadWriteLock(&VolumeExtension->VolumeMutex);
 
@@ -615,14 +615,14 @@ static NTSTATUS XBOXAPI FatxIrpCreate(PDEVICE_OBJECT DeviceObject, PIRP Irp)
 
 		POBJECT_SYMBOLIC_LINK SymbolicLink;
 		NTSTATUS Status = ObpReferenceObjectByName(ObjectAttributes, &ObSymbolicLinkObjectType, nullptr, (PVOID *)&SymbolicLink);
-		assert(SymbolicLink && NT_SUCCESS(Status));
+		NT_ASSERT(SymbolicLink && NT_SUCCESS(Status));
 		USHORT SymbolicLinkLength = GetObjDirInfoHeader(SymbolicLink)->Name.Length, Offset = 0;
-		assert(ObjectAttributes->ObjectName->Length == SymbolicLinkLength);
+		NT_ASSERT(ObjectAttributes->ObjectName->Length == SymbolicLinkLength);
 		ObjectAttributes->ObjectName->Length = ObjectAttributesLength;
 		USHORT ResolvedSymbolicLinkLength = SymbolicLink->LinkTarget.Length;
 
 		if (SymbolicLinkLength != FullPath.Length) {
-			assert(FullPath.Length > SymbolicLinkLength);
+			NT_ASSERT(FullPath.Length > SymbolicLinkLength);
 			if ((SymbolicLink->LinkTarget.Buffer[ResolvedSymbolicLinkLength - 1] == OB_PATH_DELIMITER) &&
 				(FullPath.Buffer[SymbolicLinkLength] == OB_PATH_DELIMITER)) {
 				Offset = 1;
@@ -978,7 +978,7 @@ static NTSTATUS XBOXAPI FatxIrpQueryInformation(PDEVICE_OBJECT DeviceObject, PIR
 		break;
 
 	case FilePositionInformation:
-		assert(!(FileObject->Flags & FO_SYNCHRONOUS_IO));
+		NT_ASSERT(!(FileObject->Flags & FO_SYNCHRONOUS_IO));
 		PFILE_POSITION_INFORMATION(Irp->UserBuffer)->CurrentByteOffset = FileObject->CurrentByteOffset;
 		BytesWritten = sizeof(FILE_POSITION_INFORMATION);
 		break;

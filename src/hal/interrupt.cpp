@@ -826,7 +826,7 @@ EXPORTNUM(48) VOID FASTCALL HalRequestSoftwareInterrupt
 	KIRQL Request
 )
 {
-	assert((Request == APC_LEVEL) || (Request == DISPATCH_LEVEL));
+	NT_ASSERT((Request == APC_LEVEL) || (Request == DISPATCH_LEVEL));
 
 	DWORD OldEflags = save_int_state_and_disable();
 

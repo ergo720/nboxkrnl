@@ -88,8 +88,8 @@ static VOID RawDeleteVolume(PDEVICE_OBJECT DeviceObject)
 	// NOTE: we never delete the HDD TargetDeviceObject
 	PDEVICE_OBJECT TargetDeviceObject = VolumeExtension->TargetDeviceObject;
 	ULONG DeviceObjectHasName = DeviceObject->Flags & DO_DEVICE_HAS_NAME;
-	assert(VolumeExtension->Dismounted);
-	assert(VolumeExtension->TargetDeviceObject);
+	NT_ASSERT(VolumeExtension->Dismounted);
+	NT_ASSERT(VolumeExtension->TargetDeviceObject);
 
 	// Set DeletePending flag so that new open requests in IoParseDevice will now fail
 	IoDeleteDevice(DeviceObject);
@@ -163,7 +163,7 @@ static NTSTATUS XBOXAPI RawCompletionRoutine(DEVICE_OBJECT *DeviceObject, IRP *I
 
 	// Read and write requests are completed directly in the raw driver, without having to call a lower level driver
 	PIO_STACK_LOCATION IrpStackPointer = IoGetCurrentIrpStackLocation(Irp);
-	assert((IrpStackPointer->MajorFunction != IRP_MJ_READ) && (IrpStackPointer->MajorFunction != IRP_MJ_WRITE));
+	NT_ASSERT((IrpStackPointer->MajorFunction != IRP_MJ_READ) && (IrpStackPointer->MajorFunction != IRP_MJ_WRITE));
 
 	PRAW_VOLUME_EXTENSION VolumeExtension = (PRAW_VOLUME_EXTENSION)DeviceObject->DeviceExtension;
 	ExReleaseReadWriteLock(&VolumeExtension->VolumeMutex);

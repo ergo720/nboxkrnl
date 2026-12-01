@@ -45,7 +45,7 @@ static ULONG FscByteOffsetToAlignedOffset(ULONGLONG ByteOffset)
 
 static PFSCACHE_ELEMENT FscFindElement(PFSCACHE_EXTENSION CacheExtension, ULONG AlignedByteOffset)
 {
-	assert(KeGetCurrentIrql() == DISPATCH_LEVEL);
+	NT_ASSERT(KeGetCurrentIrql() == DISPATCH_LEVEL);
 
 	PLIST_ENTRY Entry = FscCacheElementListHead.Blink;
 	while (Entry != &FscCacheElementListHead) {
@@ -69,7 +69,7 @@ static PFSCACHE_ELEMENT FscFindElement(PFSCACHE_EXTENSION CacheExtension, ULONG 
 
 static PFSCACHE_ELEMENT FscFindElement(PVOID CacheBuffer)
 {
-	assert(KeGetCurrentIrql() == DISPATCH_LEVEL);
+	NT_ASSERT(KeGetCurrentIrql() == DISPATCH_LEVEL);
 
 	PMMPTE Pte = GetPteAddress(CacheBuffer);
 	PXBOX_PFN Pfn = GetPfnElement(Pte->Hw >> PAGE_SHIFT);
@@ -79,7 +79,7 @@ static PFSCACHE_ELEMENT FscFindElement(PVOID CacheBuffer)
 
 static PFSCACHE_ELEMENT FscAllocateFreeElement()
 {
-	assert(KeGetCurrentIrql() == DISPATCH_LEVEL);
+	NT_ASSERT(KeGetCurrentIrql() == DISPATCH_LEVEL);
 
 	PLIST_ENTRY Entry = FscCacheElementListHead.Flink;
 	while (Entry != &FscCacheElementListHead) {
@@ -105,7 +105,7 @@ static PFSCACHE_ELEMENT FscAllocateFreeElement()
 
 static VOID FscReBuildCacheElementList()
 {
-	assert(KeGetCurrentIrql() == DISPATCH_LEVEL);
+	NT_ASSERT(KeGetCurrentIrql() == DISPATCH_LEVEL);
 
 	// At the end of this function, valid elements are at the tail of the list, while invalid ones are at the head
 	InitializeListHead(&FscCacheElementListHead);
@@ -122,8 +122,8 @@ static VOID FscReBuildCacheElementList()
 
 static NTSTATUS FscIncreaseCacheSize(ULONG NumberOfCachePages)
 {
-	assert(KeGetCurrentIrql() == DISPATCH_LEVEL);
-	assert(NumberOfCachePages > FscCurrNumberOfCachePages);
+	NT_ASSERT(KeGetCurrentIrql() == DISPATCH_LEVEL);
+	NT_ASSERT(NumberOfCachePages > FscCurrNumberOfCachePages);
 
 	PFSCACHE_ELEMENT NewFscCacheElementArray = (PFSCACHE_ELEMENT)ExAllocatePoolWithTag(sizeof(FSCACHE_ELEMENT) * NumberOfCachePages, 'AcsF');
 	if (NewFscCacheElementArray == nullptr) {
@@ -159,8 +159,8 @@ static NTSTATUS FscIncreaseCacheSize(ULONG NumberOfCachePages)
 
 static NTSTATUS FscReduceCacheSize(ULONG NumberOfCachePages)
 {
-	assert(KeGetCurrentIrql() == DISPATCH_LEVEL);
-	assert(NumberOfCachePages < FscCurrNumberOfCachePages);
+	NT_ASSERT(KeGetCurrentIrql() == DISPATCH_LEVEL);
+	NT_ASSERT(NumberOfCachePages < FscCurrNumberOfCachePages);
 
 	PFSCACHE_ELEMENT NewFscCacheElementArray;
 	if (NumberOfCachePages == 0) {
@@ -208,7 +208,7 @@ Retry:
 		}
 	}
 
-	assert(NumOfPagesToDelete == (FscCurrNumberOfCachePages - NumberOfCachePages));
+	NT_ASSERT(NumOfPagesToDelete == (FscCurrNumberOfCachePages - NumberOfCachePages));
 
 	ExFreePool(FscCacheElementArray);
 

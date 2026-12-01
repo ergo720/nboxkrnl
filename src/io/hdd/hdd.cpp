@@ -239,7 +239,7 @@ NTSTATUS XBOXAPI HddParseDirectory(PVOID ParseObject, POBJECT_TYPE ObjectType, U
 					LocalRemainingName.Buffer -= 1;
 					LocalRemainingName.Length += 1;
 					LocalRemainingName.MaximumLength = LocalRemainingName.Length;
-					assert(*LocalRemainingName.Buffer == OB_PATH_DELIMITER);
+					NT_ASSERT(*LocalRemainingName.Buffer == OB_PATH_DELIMITER);
 				}
 
 				return IoParseDevice(HddPartitionObjectsArray[PartitionNumber], ObjectType, Attributes, Name, &LocalRemainingName, Context, Object);

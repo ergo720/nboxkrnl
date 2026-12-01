@@ -52,7 +52,7 @@ BOOLEAN MmInitSystem()
 	ULONG SysMaxMem;
 	HalReadWritePCISpace(0, 0, CPU_MAX_MEM, &SysMaxMem, sizeof(SysMaxMem), FALSE);
 	MiHighestPage = (((SysMaxMem >> 24) + 1) << PAGE_SHIFT) - 1;
-	assert((MiHighestPage == XBOX_HIGHEST_PHYSICAL_PAGE) ||
+	NT_ASSERT((MiHighestPage == XBOX_HIGHEST_PHYSICAL_PAGE) ||
 		(MiHighestPage == CHIHIRO_HIGHEST_PHYSICAL_PAGE) ||
 		(MiHighestPage == MB256_HIGHEST_PHYSICAL_PAGE));
 
@@ -401,7 +401,7 @@ EXPORTNUM(166) PVOID XBOXAPI MmAllocateContiguousMemoryEx
 				for (PFN_COUNT ListIdx = 0; ListIdx < PFN_NUM_LISTS; ++ListIdx) {
 					PFNFREE CandidatePf = MiRetailRegion.FreeListHead[ListIdx];
 					while (true) {
-						assert(XBOX_PFN(CandidatePf).Busy.Busy == 0); // linked free entries must not be in use
+						NT_ASSERT(XBOX_PFN(CandidatePf).Busy.Busy == 0); // linked free entries must not be in use
 						if (CandidatePf.Blink != PFN_LIST_END) {
 							PFN_NUMBER CandidatePfn = DecodeFreePfn(CandidatePf.Blink, ListIdx);
 							if ((CandidatePfn < CurrentPfn) || (CandidatePfn > (CurrentPfn + NumberOfPages - 1))) { // is the PFN outside our free range?
@@ -417,12 +417,12 @@ EXPORTNUM(166) PVOID XBOXAPI MmAllocateContiguousMemoryEx
 					}
 				}
 				FoundPageTablePfn:
-				assert(PageTablePfn != 0xFFFFFFFF); // must have found a free entry because of the above check for available free page
+				NT_ASSERT(PageTablePfn != 0xFFFFFFFF); // must have found a free entry because of the above check for available free page
 				WritePte(Pde, ValidKernelPdeBits | SetPfn(ConvertPfnToContiguous(PageTablePfn)));
 				MiRemoveAndZeroPageTableFromFreeList(PageTablePfn, VirtualPageTable, Pde);
 			}
 		}
-		assert((GetPteAddress(Pte)->Hw & PTE_VALID_MASK) == 1);
+		NT_ASSERT((GetPteAddress(Pte)->Hw & PTE_VALID_MASK) == 1);
 		MiRemovePageFromFreeList(CurrentPfn, Contiguous, Pte);
 		WritePte(Pte, TempPte.Hw | ((CurrentPfn << PAGE_SHIFT) + CONTIGUOUS_MEMORY_BASE));
 		++CurrentPfn;
@@ -481,7 +481,7 @@ EXPORTNUM(168) PVOID XBOXAPI MmClaimGpuInstanceMemory
 			// NOTE2: it's not necessary to check if PtesUsed drops to zero here because in all systems, the PFN database is either before or
 			// after the instance memory, and it's never deallocated
 			while (Pte <= PteEnd) {
-				assert(Pte->Hw & PTE_VALID_MASK);
+				NT_ASSERT(Pte->Hw & PTE_VALID_MASK);
 				PFN_NUMBER CurrentPfn = GetPfnFromContiguous(Pte->Hw);
 				WriteZeroPte(Pte);
 				MiFlushTlbForPage((PVOID)GetVAddrMappedByPte(Pte));
@@ -501,7 +501,7 @@ EXPORTNUM(168) PVOID XBOXAPI MmClaimGpuInstanceMemory
 				PteEnd = GetPteAddress(ConvertPfnToContiguous(PfnEnd));
 
 				while (Pte <= PteEnd) {
-					assert(Pte->Hw & PTE_VALID_MASK);
+					NT_ASSERT(Pte->Hw & PTE_VALID_MASK);
 					PFN_NUMBER CurrentPfn = GetPfnFromContiguous(Pte->Hw);
 					WriteZeroPte(Pte);
 					MiFlushTlbForPage((PVOID)GetVAddrMappedByPte(Pte));
@@ -558,7 +558,7 @@ EXPORTNUM(171) VOID XBOXAPI MmFreeContiguousMemory
 	PVOID BaseAddress
 )
 {
-	assert(IS_PHYSICAL_ADDRESS(BaseAddress));
+	NT_ASSERT(IS_PHYSICAL_ADDRESS(BaseAddress));
 
 	KIRQL OldIrql = MiLock();
 
@@ -707,7 +707,7 @@ EXPORTNUM(178) VOID XBOXAPI MmPersistContiguousMemory
 	BOOLEAN Persist
 )
 {
-	assert(IS_PHYSICAL_ADDRESS(BaseAddress));
+	NT_ASSERT(IS_PHYSICAL_ADDRESS(BaseAddress));
 
 	KIRQL OldIrql = MiLock();
 
@@ -715,7 +715,7 @@ EXPORTNUM(178) VOID XBOXAPI MmPersistContiguousMemory
 	PMMPTE PteEnd = GetPteAddress((PBYTE)BaseAddress + NumberOfBytes - 1);
 
 	while (Pte <= PteEnd) {
-		assert(Pte->Hw & PTE_VALID_MASK);
+		NT_ASSERT(Pte->Hw & PTE_VALID_MASK);
 		Pte->Hw = (Pte->Hw & ~PTE_PERSIST_MASK) | ((ULONG)!!Persist << 10);
 		++Pte;
 	}
@@ -757,7 +757,7 @@ EXPORTNUM(180) SIZE_T XBOXAPI MmQueryAllocationSize
 	PVOID BaseAddress
 )
 {
-	assert(IS_PHYSICAL_ADDRESS(BaseAddress) || IS_SYSTEM_ADDRESS(BaseAddress) || IS_DEVKIT_ADDRESS(BaseAddress));
+	NT_ASSERT(IS_PHYSICAL_ADDRESS(BaseAddress) || IS_SYSTEM_ADDRESS(BaseAddress) || IS_DEVKIT_ADDRESS(BaseAddress));
 
 	KIRQL OldIrql = MiLock();
 
@@ -807,7 +807,7 @@ EXPORTNUM(182) VOID XBOXAPI MmSetAddressProtect
 	ULONG NewProtect
 )
 {
-	assert(IS_PHYSICAL_ADDRESS(BaseAddress) || IS_SYSTEM_ADDRESS(BaseAddress));
+	NT_ASSERT(IS_PHYSICAL_ADDRESS(BaseAddress) || IS_SYSTEM_ADDRESS(BaseAddress));
 
 	MMPTE TempPte;
 	if (!NumberOfBytes || !MiConvertPageToSystemPtePermissions(NewProtect, &TempPte)) {
@@ -883,7 +883,7 @@ EXPORTNUM(377) VOID XBOXAPI MmDbgReleaseAddress
 	PULONG Opaque
 )
 {
-	assert(KeGetCurrentIrql() >= DISPATCH_LEVEL);
+	NT_ASSERT(KeGetCurrentIrql() >= DISPATCH_LEVEL);
 
 	PMMPTE InputPte = (PMMPTE)Opaque;
 	if (InputPte->Hw) {
@@ -902,7 +902,7 @@ EXPORTNUM(378) PVOID XBOXAPI MmDbgWriteCheck
 	PULONG Opaque
 )
 {
-	assert(KeGetCurrentIrql() >= DISPATCH_LEVEL);
+	NT_ASSERT(KeGetCurrentIrql() >= DISPATCH_LEVEL);
 
 	PMMPTE InputPte = (PMMPTE)Opaque;
 	if (!MmIsAddressValid(VirtualAddress)) {

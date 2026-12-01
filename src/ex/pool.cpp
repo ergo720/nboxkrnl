@@ -309,7 +309,7 @@ static VOID ExpCheckPoolBlocks(PVOID Block)
 
 	/* Get the first entry for this page, make sure it really is the first */
 	Entry = (PPOOL_HEADER)ROUND_DOWN_4K(Block);
-	assert(Entry->PreviousSize == 0);
+	NT_ASSERT(Entry->PreviousSize == 0);
 
 	/* Now scan each entry */
 	while (TRUE)
@@ -473,7 +473,7 @@ static VOID ExpRemovePoolTracker(ULONG Key, SIZE_T NumberOfBytes)
 		{
 			DbgPrint("Empty item reached in tracker table. Hash=0x%lx, TableMask=0x%lx, Tag=0x%08lx, NumberOfBytes=%lu",
 				Hash, TableMask, Key, (ULONG)NumberOfBytes);
-			assert(Hash == TableMask);
+			NT_ASSERT(Hash == TableMask);
 		}
 
 		//
@@ -513,7 +513,7 @@ static VOID ExpInsertPoolTracker(ULONG Key, SIZE_T NumberOfBytes)
 	//
 	// There is also an internal flag you can set to break on malformed tags
 	//
-	if (ExStopBadTags) assert(Key & 0xFFFFFF00);
+	if (ExStopBadTags) NT_ASSERT(Key & 0xFFFFFF00);
 
 	//
 	// Why the double indirection? Because normally this function is also used
@@ -564,7 +564,7 @@ static VOID ExpInsertPoolTracker(ULONG Key, SIZE_T NumberOfBytes)
 				//
 				// We've won the race, so now create this entry in the bucket
 				//
-				assert(Table[Hash].Key == 0);
+				NT_ASSERT(Table[Hash].Key == 0);
 				PoolTrackTable[Hash].Key = Key;
 				TableEntry->Key = Key;
 			}
@@ -605,7 +605,7 @@ static BOOLEAN ExpReallocateBigPageTable(KIRQL OldIrql, BOOLEAN Shrink)
 	ULONG HashMask;
 
 	/* Must be holding ExpLargePoolTableLock */
-	assert(KeGetCurrentIrql() == DISPATCH_LEVEL);
+	NT_ASSERT(KeGetCurrentIrql() == DISPATCH_LEVEL);
 
 	/* Make sure we don't overflow */
 	if (Shrink)
@@ -613,15 +613,15 @@ static BOOLEAN ExpReallocateBigPageTable(KIRQL OldIrql, BOOLEAN Shrink)
 		NewSize = OldSize / 2;
 
 		/* Make sure we don't shrink too much. */
-		assert(NewSize >= ExpPoolBigEntriesInUse);
+		NT_ASSERT(NewSize >= ExpPoolBigEntriesInUse);
 
 		NewSize = ROUND_UP(NewSize, PAGE_SIZE / sizeof(POOL_TRACKER_BIG_PAGES));
-		assert(NewSize <= OldSize);
+		NT_ASSERT(NewSize <= OldSize);
 
 		/* If there is only one page left, then keep it around. Not a failure either. */
 		if (NewSize == OldSize)
 		{
-			assert(NewSize == (PAGE_SIZE / sizeof(POOL_TRACKER_BIG_PAGES)));
+			NT_ASSERT(NewSize == (PAGE_SIZE / sizeof(POOL_TRACKER_BIG_PAGES)));
 			PoolUnlock(OldIrql);
 			return TRUE;
 		}
@@ -637,7 +637,7 @@ static BOOLEAN ExpReallocateBigPageTable(KIRQL OldIrql, BOOLEAN Shrink)
 
 		/* Make sure we don't stupidly waste pages */
 		NewSize = ROUND_DOWN(NewSize, PAGE_SIZE / sizeof(POOL_TRACKER_BIG_PAGES));
-		assert(NewSize > OldSize);
+		NT_ASSERT(NewSize > OldSize);
 	}
 
 	if (!NT_SUCCESS(RtlSIZETMult(sizeof(POOL_TRACKER_BIG_PAGES), NewSize, &NewSizeInBytes)))
@@ -686,7 +686,7 @@ static BOOLEAN ExpReallocateBigPageTable(KIRQL OldIrql, BOOLEAN Shrink)
 		}
 
 		/* We must have space */
-		assert((ULONG_PTR)NewTable[Hash].Va & POOL_BIG_TABLE_ENTRY_FREE);
+		NT_ASSERT((ULONG_PTR)NewTable[Hash].Va & POOL_BIG_TABLE_ENTRY_FREE);
 
 		/* Finally, copy the item */
 		NewTable[Hash] = OldTable[i];
@@ -715,7 +715,7 @@ static ULONG ExpFindAndRemoveTagBigPages(PVOID Va, PULONG_PTR BigPages)
 	KIRQL OldIrql;
 	ULONG PoolTag, Hash;
 	PPOOL_TRACKER_BIG_PAGES Entry;
-	assert(((ULONG_PTR)Va & POOL_BIG_TABLE_ENTRY_FREE) == 0);
+	NT_ASSERT(((ULONG_PTR)Va & POOL_BIG_TABLE_ENTRY_FREE) == 0);
 
 	//
 	// As the table is expandable, these values must only be read after acquiring
@@ -796,7 +796,7 @@ static BOOLEAN ExpAddTagForBigPages(PVOID Va, ULONG Key, ULONG NumberOfPages)
 	KIRQL OldIrql;
 	SIZE_T TableSize;
 	PPOOL_TRACKER_BIG_PAGES Entry, EntryEnd, EntryStart;
-	assert(((ULONG_PTR)Va & POOL_BIG_TABLE_ENTRY_FREE) == 0);
+	NT_ASSERT(((ULONG_PTR)Va & POOL_BIG_TABLE_ENTRY_FREE) == 0);
 
 	//
 	// As the table is expandable, these values must only be read after acquiring
@@ -848,7 +848,7 @@ Retry:
 			{
 				DbgPrint("Attempting expansion since we now have %lu entries",
 					ExpPoolBigEntriesInUse);
-				assert(TableSize == PoolBigPageTableSize);
+				NT_ASSERT(TableSize == PoolBigPageTableSize);
 				ExpReallocateBigPageTable(OldIrql, FALSE);
 				return TRUE;
 			}
@@ -874,7 +874,7 @@ Retry:
 	// This means there's no free hash buckets whatsoever, so we now have
 	// to attempt expanding the table
 	//
-	assert(TableSize == PoolBigPageTableSize);
+	NT_ASSERT(TableSize == PoolBigPageTableSize);
 	if (ExpReallocateBigPageTable(OldIrql, FALSE))
 	{
 		goto Retry;
@@ -959,7 +959,7 @@ static VOID ExpSeedHotTags()
 	//
 	// Loop all 64 hot tags
 	//
-	assert((sizeof(TagList) / sizeof(ULONG)) == 64);
+	NT_ASSERT((sizeof(TagList) / sizeof(ULONG)) == 64);
 	for (i = 0; i < sizeof(TagList) / sizeof(ULONG); i++)
 	{
 		//
@@ -981,7 +981,7 @@ static VOID ExpSeedHotTags()
 			// On checked builds, also make sure this is the first time we are
 			// seeding this tag.
 			//
-			assert(TrackTable[Hash].Key != Key);
+			NT_ASSERT(TrackTable[Hash].Key != Key);
 			if (!(TrackTable[Hash].Key) && (Hash != PoolTrackTableSize - 1))
 			{
 				//
@@ -995,7 +995,7 @@ static VOID ExpSeedHotTags()
 			// This entry was already taken, compute the next possible hash while
 			// making sure we're not back at our initial index.
 			//
-			assert(TrackTable[Hash].Key != Key);
+			NT_ASSERT(TrackTable[Hash].Key != Key);
 			Hash = (Hash + 1) & PoolTrackTableMask;
 			if (Hash == Index) break;
 		}
@@ -1211,7 +1211,7 @@ EXPORTNUM(15) PVOID XBOXAPI ExAllocatePoolWithTag
 	//
 	i = (USHORT)((NumberOfBytes + sizeof(POOL_HEADER) + (POOL_BLOCK_SIZE - 1))
 		/ POOL_BLOCK_SIZE);
-	assert(i < POOL_LISTS_PER_PAGE);
+	NT_ASSERT(i < POOL_LISTS_PER_PAGE);
 
 	// NOTE: there's no lookaside list support on the Xbox
 
@@ -1257,8 +1257,8 @@ EXPORTNUM(15) PVOID XBOXAPI ExAllocatePoolWithTag
 			Entry = POOL_ENTRY(ExpRemovePoolHeadList(ListHead));
 			ExpCheckPoolLinks(ListHead);
 			ExpCheckPoolBlocks(Entry);
-			assert(Entry->BlockSize >= i);
-			assert(Entry->PoolType == 0);
+			NT_ASSERT(Entry->BlockSize >= i);
+			NT_ASSERT(Entry->PoolType == 0);
 
 			//
 			// Check if this block is larger that what we need. The block could
@@ -1532,7 +1532,7 @@ EXPORTNUM(17) VOID XBOXAPI ExFreePool
 		if (!Tag)
 		{
 			DbgPrint("We do not know the size of this allocation. This is not yet supported");
-			assert(Tag == ' GIB');
+			NT_ASSERT(Tag == ' GIB');
 			PageCount = 1; // We are going to lie! This might screw up accounting?
 		}
 		else if (Tag & PROTECTED_POOL)
@@ -1558,7 +1558,7 @@ EXPORTNUM(17) VOID XBOXAPI ExFreePool
 		// Do the real free now and update the last counter with the big page count
 		//
 		RealPageCount = MiFreeSystemMemory(P, 0);
-		assert(RealPageCount == PageCount);
+		NT_ASSERT(RealPageCount == PageCount);
 		InterlockedExchangeAdd((PLONG)&PoolDesc->TotalBigPages,
 			-(LONG)RealPageCount);
 		return;
@@ -1583,7 +1583,7 @@ EXPORTNUM(17) VOID XBOXAPI ExFreePool
 	//
 	Entry = (PPOOL_HEADER)P;
 	Entry--;
-	assert((ULONG_PTR)Entry % POOL_BLOCK_SIZE == 0);
+	NT_ASSERT((ULONG_PTR)Entry % POOL_BLOCK_SIZE == 0);
 
 	//
 	// Get the size of the entry, and it's pool type, then load the descriptor
@@ -1739,7 +1739,7 @@ EXPORTNUM(17) VOID XBOXAPI ExFreePool
 	//
 	Entry->PoolType = 0;
 	BlockSize = Entry->BlockSize;
-	assert(BlockSize != 1);
+	NT_ASSERT(BlockSize != 1);
 
 	//
 	// Check if we actually did combine it with anyone
@@ -1784,7 +1784,7 @@ EXPORTNUM(23) ULONG XBOXAPI ExQueryPoolBlockSize
 	//
 	// Allocated blocks have a nonzero pool type
 	//
-	assert(Entry->PoolType != 0);
+	NT_ASSERT(Entry->PoolType != 0);
 
 	//
 	// Usable bytes = block size minus the header
