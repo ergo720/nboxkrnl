@@ -419,7 +419,7 @@ DWORD MiConvertPteToPagePermissions(ULONG PteMask)
 	return Protect;
 }
 
-static VOID MiReleasePtes(PPTEREGION PteRegion, PMMPTE StartPte, ULONG NumberOfPtes)
+VOID MiReleasePtes(PPTEREGION PteRegion, PMMPTE StartPte, ULONG NumberOfPtes)
 {
 	RtlFillMemoryUlong(StartPte, NumberOfPtes * sizeof(MMPTE), 0); // caller should flush the TLB if necessary
 
@@ -466,7 +466,7 @@ static VOID MiReleasePtes(PPTEREGION PteRegion, PMMPTE StartPte, ULONG NumberOfP
 	}
 }
 
-static PMMPTE MiReservePtes(PPTEREGION PteRegion, ULONG NumberOfPtes)
+PMMPTE MiReservePtes(PPTEREGION PteRegion, ULONG NumberOfPtes)
 {
 	PMMPTE Pte = nullptr, LastPte = &PteRegion->Head;
 	while (LastPte->Free.Flink != PTE_LIST_END) {

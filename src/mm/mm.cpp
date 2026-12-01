@@ -652,6 +652,54 @@ EXPORTNUM(176) VOID XBOXAPI MmLockUnlockPhysicalPage
 	// Because MmAllocateContiguousMemoryEx never relocates any pages right now, we can safely ignore this function at the moment
 }
 
+EXPORTNUM(177) PVOID XBOXAPI MmMapIoSpace
+(
+	ULONG_PTR PhysicalAddress,
+	SIZE_T NumberOfBytes,
+	ULONG Protect
+)
+{
+	MMPTE TempPte;
+	if (!NumberOfBytes || !MiConvertPageToSystemPtePermissions(Protect, &TempPte)) {
+		return nullptr;
+	}
+
+	// If the physical address is for the NV2A tiled memory or for the device MMIO regions, then these addresses are already
+	// identity-mapped by MmInitSystem at boot, and the virtual address is the physical address itself
+	if ((Protect == (PAGE_READWRITE | PAGE_WRITECOMBINE)) &&
+		((PhysicalAddress >= WRITE_COMBINED_BASE) && ((PhysicalAddress + (NumberOfBytes - 1)) <= WRITE_COMBINED_END))) {
+		return (PVOID)PhysicalAddress;
+	}
+
+	if ((Protect == (PAGE_READWRITE | PAGE_NOCACHE)) &&
+		((PhysicalAddress >= UNCACHED_BASE) && ((PhysicalAddress + (NumberOfBytes - 1)) <= UNCACHED_END))) {
+		return (PVOID)PhysicalAddress;
+	}
+
+	ULONG NumberOfPages = PAGES_SPANNED(PhysicalAddress, NumberOfBytes);
+
+	KIRQL OldIrql = MiLock();
+
+	PMMPTE Pte = MiReservePtes(&MiSystemPteRegion, NumberOfPages);
+	if (Pte == nullptr) {
+		MiUnlock(OldIrql);
+		return nullptr;
+	}
+
+	PMMPTE PteEnd = Pte + NumberOfPages - 1, StartPte = Pte;
+	ULONG_PTR BaseAddress = ROUND_DOWN_4K(PhysicalAddress);
+
+	while (Pte <= PteEnd) {
+		Pte->Hw = BaseAddress | TempPte.Hw; // identity maps all physical pages
+		BaseAddress += PAGE_SIZE;
+		++Pte;
+	}
+
+	MiUnlock(OldIrql);
+
+	return (PVOID)(GetVAddrMappedByPte(StartPte) + BYTE_OFFSET(PhysicalAddress));
+}
+
 EXPORTNUM(178) VOID XBOXAPI MmPersistContiguousMemory
 (
 	PVOID BaseAddress,
@@ -780,6 +828,30 @@ EXPORTNUM(182) VOID XBOXAPI MmSetAddressProtect
 	}
 
 	MiUnlock(OldIrql);
+}
+
+EXPORTNUM(183) VOID XBOXAPI MmUnmapIoSpace
+(
+	PVOID BaseAddress,
+	SIZE_T NumberOfBytes
+)
+{
+	if (IS_SYSTEM_ADDRESS(BaseAddress)) { // only unmap allocations made by MmMapIoSpace
+		KIRQL OldIrql = MiLock();
+
+		ULONG NumberOfPages = PAGES_SPANNED(BaseAddress, NumberOfBytes);
+		PMMPTE Pte = GetPteAddress(BaseAddress), PteEnd = Pte + NumberOfPages - 1, StartPte = Pte;
+
+		while (Pte <= PteEnd) {
+			WriteZeroPte(Pte);
+			MiFlushTlbForPage((PVOID)GetVAddrMappedByPte(Pte));
+			++Pte;
+		}
+
+		MiReleasePtes(&MiSystemPteRegion, StartPte, NumberOfPages);
+
+		MiUnlock(OldIrql);
+	}
 }
 
 EXPORTNUM(374) PVOID XBOXAPI MmDbgAllocateMemory

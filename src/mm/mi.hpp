@@ -222,3 +222,5 @@ BOOLEAN MiConvertPageToPtePermissions(ULONG Protect, PMMPTE Pte);
 BOOLEAN MiConvertPageToSystemPtePermissions(ULONG Protect, PMMPTE Pte);
 DWORD MiConvertPteToPagePermissions(ULONG PteMask);
 NTSTATUS XBOXAPI MiPageFaultHandler(ULONG Cr2, ULONG Eip);
+PMMPTE MiReservePtes(PPTEREGION PteRegion, ULONG NumberOfPtes);
+VOID MiReleasePtes(PPTEREGION PteRegion, PMMPTE StartPte, ULONG NumberOfPtes);

@@ -142,7 +142,7 @@
 
 #define UNCACHED_BASE                       0xF8000000 // UC
 #define UNCACHED_SIZE                       (MiB(128)) // = 0x08000000
-#define UNCACHED_END                        (UNCACHED_BASE + UNCACHED_SIZE - 1) // 0xFFFFFFFF
+#define UNCACHED_END                        (UNCACHED_BASE + (UNCACHED_SIZE - 1)) // 0xFFFFFFFF
 
 #define XBOX_PFN_ADDRESS                    ((XBOX_PFN_DATABASE_PHYSICAL_PAGE << PAGE_SHIFT) + (PCHAR)PHYSICAL_MAP_BASE)
 #define CHIHIRO_PFN_ADDRESS                 ((CHIHIRO_PFN_DATABASE_PHYSICAL_PAGE << PAGE_SHIFT) + (PCHAR)PHYSICAL_MAP_BASE)
@@ -259,6 +259,13 @@ EXPORTNUM(176) DLLEXPORT VOID XBOXAPI MmLockUnlockPhysicalPage
 	BOOLEAN UnlockPage
 );
 
+EXPORTNUM(177) DLLEXPORT PVOID XBOXAPI MmMapIoSpace
+(
+	ULONG_PTR PhysicalAddress,
+	SIZE_T NumberOfBytes,
+	ULONG Protect
+);
+
 EXPORTNUM(178) DLLEXPORT VOID XBOXAPI MmPersistContiguousMemory
 (
 	PVOID BaseAddress,
@@ -286,6 +293,12 @@ EXPORTNUM(182) DLLEXPORT VOID XBOXAPI MmSetAddressProtect
 	PVOID BaseAddress,
 	ULONG NumberOfBytes,
 	ULONG NewProtect
+);
+
+EXPORTNUM(183) DLLEXPORT VOID XBOXAPI MmUnmapIoSpace
+(
+	PVOID BaseAddress,
+	SIZE_T NumberOfBytes
 );
 
 EXPORTNUM(374) DLLEXPORT PVOID XBOXAPI MmDbgAllocateMemory
