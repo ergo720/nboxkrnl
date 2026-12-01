@@ -588,12 +588,11 @@ BOOLEAN ConstructVAD(ULONG Start, ULONG Size, ULONG Protect)
 	return TRUE;
 }
 
-BOOLEAN DestructVAD(ULONG Addr, ULONG Size)
+VOID DestructVAD(ULONG Addr, ULONG Size)
 {
+	// As long as Addr and Size are sanitized by the caller and point to a reserved VAD that covers the specified range completely, this function will not fail
 	VAD_NODE *CarvedNode = CarveVADRange(Addr, Size);
-	if (CarvedNode == nullptr) {
-		return FALSE;
-	}
+	assert(CarvedNode);
 
 	ULONG TargetEnd = Addr + Size;
 	while (CarvedNode && (CarvedNode->m_Vad.m_Start < TargetEnd)) {
@@ -605,14 +604,13 @@ BOOLEAN DestructVAD(ULONG Addr, ULONG Size)
 	VAD_NODE *PrevNode = GetPrevVAD(CarvedNode);
 	if ((CarvedNode != NodeBegin) && (PrevNode->m_Vad.m_Type == Free)) {
 		MiLastFree = PrevNode;
-		return TRUE;
 	}
 	else {
 		VAD_NODE *Node = CarvedNode;
 		while (Node) {
 			if (Node->m_Vad.m_Type == Free) {
 				MiLastFree = Node;
-				return TRUE;
+				return;
 			}
 
 			Node = GetNextVAD(Node);
@@ -620,7 +618,7 @@ BOOLEAN DestructVAD(ULONG Addr, ULONG Size)
 
 		if (CarvedNode == NodeBegin) {
 			MiLastFree = nullptr;
-			return TRUE;
+			return;
 		}
 
 		Node = PrevNode;
@@ -628,7 +626,7 @@ BOOLEAN DestructVAD(ULONG Addr, ULONG Size)
 		while (true) {
 			if (Node->m_Vad.m_Type == Free) {
 				MiLastFree = Node;
-				return TRUE;
+				return;
 			}
 
 			if (Node == NodeBegin) {
@@ -639,7 +637,5 @@ BOOLEAN DestructVAD(ULONG Addr, ULONG Size)
 		}
 
 		MiLastFree = nullptr;
-
-		return TRUE;
 	}
 }

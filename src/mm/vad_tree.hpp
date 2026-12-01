@@ -55,7 +55,7 @@ VAD_NODE *GetPrevVAD(VAD_NODE *Node);
 VAD_NODE *GetVADNode(ULONG Start);
 VAD_NODE *CheckConflictingVAD(ULONG Addr, ULONG Size, BOOLEAN *Overflow);
 BOOLEAN ConstructVAD(ULONG Start, ULONG Size, ULONG Protect);
-BOOLEAN DestructVAD(ULONG Addr, ULONG Size);
+VOID DestructVAD(ULONG Addr, ULONG Size);
 
 inline VAD_NODE *MiVadRoot = nullptr;
 inline VAD_NODE *MiLastFree = nullptr;

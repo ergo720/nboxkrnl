@@ -219,8 +219,7 @@ EXPORTNUM(184) NTSTATUS XBOXAPI NtAllocateVirtualMemory
 
 		if (DestructVadOnFailure) {
 			MiVirtualMemoryBytesReserved -= AlignedCapturedSize;
-			BOOLEAN Deleted = DestructVAD(AlignedCapturedBase, AlignedCapturedSize); // can't fail
-			assert(Deleted);
+			DestructVAD(AlignedCapturedBase, AlignedCapturedSize);
 		}
 
 		VadUnlock();
@@ -288,8 +287,7 @@ EXPORTNUM(184) NTSTATUS XBOXAPI NtAllocateVirtualMemory
 
 		if (DestructVadOnFailure) {
 			MiVirtualMemoryBytesReserved -= AlignedCapturedSize;
-			BOOLEAN Deleted = DestructVAD(AlignedCapturedBase, AlignedCapturedSize); // can't fail
-			assert(Deleted);
+			DestructVAD(AlignedCapturedBase, AlignedCapturedSize);
 		}
 
 		VadUnlock();
@@ -316,7 +314,7 @@ EXPORTNUM(184) NTSTATUS XBOXAPI NtAllocateVirtualMemory
 
 		if (PointerPte->Hw == 0) {
 			PFN_NUMBER PagePfn = PfnAllocationRoutine();
-			WritePte(PointerPte, ValidKernelPteBits | SetPfn(ConvertPfnToContiguous(PagePfn)));
+			WritePte(PointerPte, TempPte.Hw | SetPfn(ConvertPfnToContiguous(PagePfn)));
 			PageAllocationRoutine(PagePfn, BusyType, PointerPte);
 		}
 
@@ -346,7 +344,137 @@ EXPORTNUM(199) NTSTATUS XBOXAPI NtFreeVirtualMemory
 	ULONG FreeType
 )
 {
-	RIP_UNIMPLEMENTED();
+	// Difference from Windows (confirmed by testing on the console)
+	// MEM_RELEASE with nonzero size is accepted
+	// MEM_RELEASE of non-base address is accepted
+
+	ULONG CapturedBase = *(ULONG *)BaseAddress;
+	ULONG CapturedSize = *FreeSize;
+
+	// Only MEM_DECOMMIT and MEM_RELEASE are valid
+	if (FreeType & ~(MEM_DECOMMIT | MEM_RELEASE)) {
+		return STATUS_INVALID_PARAMETER;
+	}
+
+	// MEM_DECOMMIT and MEM_RELEASE must not be specified together
+	if (((FreeType & (MEM_DECOMMIT | MEM_RELEASE)) == 0) ||
+		((FreeType & (MEM_DECOMMIT | MEM_RELEASE)) == (MEM_DECOMMIT | MEM_RELEASE))) {
+		return STATUS_INVALID_PARAMETER;
+	}
+
+	// Invalid base address
+	if (CapturedBase > HIGHEST_USER_ADDRESS) {
+		return STATUS_INVALID_PARAMETER;
+	}
+
+	// Invalid region size
+	if ((HIGHEST_USER_ADDRESS - CapturedBase) < CapturedSize) {
+		return STATUS_INVALID_PARAMETER;
+	}
+
+	ULONG AlignedCapturedBase = ROUND_DOWN_4K(CapturedBase);
+	SIZE_T AlignedCapturedSize = (PAGES_SPANNED(CapturedBase, CapturedSize)) << PAGE_SHIFT;
+
+	VadLock();
+
+	BOOLEAN Overflow;
+	VAD_NODE *Node = CheckConflictingVAD(AlignedCapturedBase, AlignedCapturedSize, &Overflow);
+
+	if (Node == nullptr) {
+		// Free VAD, report an error
+		VadUnlock();
+		return STATUS_MEMORY_NOT_ALLOCATED;
+	}
+
+	if (Overflow) {
+		// The provided ending address is beyond the end of the VAD, report an error
+		VadUnlock();
+		return STATUS_UNABLE_TO_FREE_VM;
+	}
+
+	if (FreeType & MEM_RELEASE) {
+		if (AlignedCapturedSize == 0) {
+			// Size is 0, so just delete the entire VAD
+
+			if (Node->m_Start != AlignedCapturedBase) {
+				// The provided base address is not the starting address of the VAD, report an error
+				VadUnlock();
+				return STATUS_FREE_VM_NOT_AT_BASE;
+			}
+
+			AlignedCapturedSize = Node->m_Vad.m_Size;
+			DestructVAD(Node->m_Start, Node->m_Vad.m_Size);
+		}
+		else {
+			if (AlignedCapturedBase == Node->m_Start) {
+				if ((AlignedCapturedBase + AlignedCapturedSize) == (Node->m_Start + Node->m_Vad.m_Size)) {
+					// The range specified covers the entire VAD, just delete it
+					DestructVAD(Node->m_Start, Node->m_Vad.m_Size);
+				}
+				else {
+					// Split the VAD at the edge specified and keep the remaining memory up until the end of the VAD in the reserved state
+					DestructVAD(Node->m_Start, AlignedCapturedSize);
+				}
+			}
+			else {
+				DestructVAD(AlignedCapturedBase, AlignedCapturedSize);
+			}
+		}
+		MiVirtualMemoryBytesReserved -= AlignedCapturedSize;
+	}
+
+
+	// The decommit path will always be executed, even if only MEM_RELEASE was specified, because releasing the memory implies
+	// deallocating all the physical pages currently committed in the VAD
+
+	if ((AlignedCapturedSize == 0) && (AlignedCapturedBase == Node->m_Start)) {
+		// This can only happen if MEM_RELEASE was not specified, since that path would set AlignedCapturedSize to the size of the VAD
+		// if 0. This means we have to decommit all the physical pages allocated in the VAD but still keep the memory reserved
+		AlignedCapturedSize = Node->m_Vad.m_Size;
+	}
+
+	KIRQL OldIrql = MiLock();
+
+	PMMPTE Pte = GetPteAddress(AlignedCapturedBase);
+	PMMPTE PteEnd = GetPteAddress(AlignedCapturedBase + AlignedCapturedSize - 1);
+	PMMPTE StartPte = Pte;
+
+	while (Pte <= PteEnd) {
+		if (Pte->Hw) { // could be a guard page so don't check only the PTE_VALID_MASK bit
+			if ((Pte == StartPte) || IsPteOnPdeBoundary(Pte)) {
+				PMMPTE Pde = GetPteAddress(Pte);
+				if ((Pde->Hw & PTE_VALID_MASK) == 0) {
+					// The page table is already deallocated so there's nothing to free here
+					Pte = (PMMPTE)GetVAddrMappedByPte(Pde + 1);
+					continue;
+				}
+			}
+
+			PFN_NUMBER Pfn = Pte->Hw >> PAGE_SHIFT;
+			WriteZeroPte(Pte);
+			MiFlushTlbForPage((PVOID)GetVAddrMappedByPte(Pte));
+			MiInsertPageInFreeList(Pfn);
+			PXBOX_PFN Pf = GetPfnOfPt(Pte);
+			--Pf->PtPageFrame.PtesUsed;
+			if (Pf->PtPageFrame.PtesUsed == 0) {
+				// If PtesUsed drops to zero, we can also free the page table and zero out the PDE for it
+				PMMPTE Pde = GetPteAddress(Pte);
+				PFN_NUMBER PtPfn = Pde->Hw >> PAGE_SHIFT;
+				WriteZeroPte(Pde);
+				MiFlushTlbForPage((PVOID)GetVAddrMappedByPte(Pde));
+				MiInsertPageInFreeList(PtPfn);
+				Pte = (PMMPTE)GetVAddrMappedByPte(Pde + 1);
+				continue;
+			}
+		}
+		++Pte;
+	}
+
+	MiUnlock(OldIrql);
+	VadUnlock();
+
+	*BaseAddress = (PVOID)AlignedCapturedBase;
+	*FreeSize = AlignedCapturedSize;
 
 	return STATUS_SUCCESS;
 }
