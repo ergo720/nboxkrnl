@@ -52,6 +52,21 @@ VOID HalpInitPIT()
 	outb(PIT_CHANNEL0_DATA, (BYTE)(PIT_COUNTER_1MS >> 8));
 }
 
+VOID HalpInitACPI()
+{
+	// NOTE: we don't enable the ACPI timer carry overflow interrupt for the PM timer as we instead use the custom I/O ports
+	// at KE_ACPI_TIME_LOW/_HIGH to read the timer from host
+
+	// Enable interrupt rerouting from SMI to SCI
+	outw(LPCBRIDGE_IO_REGISTER_BASE + ACPI_PM1_CONTROL, inw(LPCBRIDGE_IO_REGISTER_BASE + ACPI_PM1_CONTROL) | SCI_ENABLE);
+
+	// Enable external SMI sources to ACPI (allows to receive SMC interrupts through it)
+	outw(LPCBRIDGE_IO_REGISTER_BASE + ACPI_GPE0_ENABLE, inw(LPCBRIDGE_IO_REGISTER_BASE + ACPI_GPE0_ENABLE) | GPE0_EXTSMI_ENABLE);
+
+	// Enable SMI interrupts globally
+	outw(LPCBRIDGE_IO_REGISTER_BASE + ACPI_GLOBAL_SMI_CONTROL, inw(LPCBRIDGE_IO_REGISTER_BASE + ACPI_GLOBAL_SMI_CONTROL) | GPE0_SMI_ENABLE);
+}
+
 VOID HalpInitSMCstate()
 {
 	ULONG BootVideoMode;

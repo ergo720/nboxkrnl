@@ -89,6 +89,7 @@ inline constexpr VOID(XBOXAPI *const SwIntHandlers[])() = {
 [[noreturn]] VOID HalpShutdownSystem();
 VOID HalpInitPIC();
 VOID HalpInitPIT();
+VOID HalpInitACPI();
 VOID HalpInitSMCstate();
 VOID HalpReadCmosTime(PTIME_FIELDS TimeFields);
 VOID HalpCheckUnmaskedInt();

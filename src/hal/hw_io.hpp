@@ -75,8 +75,14 @@
 
 // LPC bridge/ACPI ports, registers and values
 #define LPCBRIDGE_IO_REGISTER_BASE 0x8000
-#define ACPI_GPE0_STATUS_REGISTER  0x20
-#define ACPI_GPE0_EXTSMI_STATUS    0x02
+#define ACPI_PM1_CONTROL           0x0004
+#define     SCI_ENABLE                 0x01
+#define ACPI_GPE0_STATUS_REGISTER  0x0020
+#define     GPE0_EXTSMI_STATUS         0x02
+#define ACPI_GPE0_ENABLE           0x0022
+#define     GPE0_EXTSMI_ENABLE         0x02
+#define ACPI_GLOBAL_SMI_CONTROL    0x0028
+#define     GPE0_SMI_ENABLE            0x01
 
 // Host bridge PCI registers and values
 #define CPU_MAX_MEM        0x84

@@ -628,7 +628,7 @@ VOID __declspec(naked) XBOXAPI HalpSmbusIsr()
 
 VOID __declspec(naked) XBOXAPI HalpSciIsr()
 {
-	// NOTE: we never recieve ACPI interrupts for the PM timer. Those are instead handled with the custom I/O ports at KE_ACPI_TIME_LOW/_HIGH
+	// NOTE: we never receive ACPI interrupts for the PM timer. Those are instead handled with the custom I/O ports at KE_ACPI_TIME_LOW/_HIGH
 
 	// clang-format off
 	__asm {
@@ -643,7 +643,7 @@ VOID __declspec(naked) XBOXAPI HalpSciIsr()
 		sti
 		inc dword ptr [KiPcr]KPCR.PrcbData.InterruptCount // InterruptCount: number of interrupts that have occurred
 		mov edx, LPCBRIDGE_IO_REGISTER_BASE + ACPI_GPE0_STATUS_REGISTER
-		mov al, ACPI_GPE0_EXTSMI_STATUS
+		mov al, GPE0_EXTSMI_STATUS
 		out dx, al // dismiss sci interrupt
 		push 0
 		push 0

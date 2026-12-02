@@ -65,6 +65,8 @@ BOOLEAN HalInitSystem()
 	KiIdt[IDT_INT_VECTOR_BASE + 12] = BUILD_IDT_ENTRY(HalpSciIsr);
 	HalEnableSystemInterrupt(12, LevelSensitive);
 
+	HalpInitACPI();
+
 	ULONG Dummy;
 	if (!NT_SUCCESS(HalReadSMCTrayState(&Dummy, nullptr))) {
 		return FALSE;
