@@ -36,7 +36,7 @@ EXPORTNUM(102) MMGLOBALDATA MmGlobalData = {
 	MiPagesByUsage,
 	&MiVadLock,
 	(PVOID *)&MiVadRoot,
-	nullptr,
+	(PVOID *)&MiVadHint,
 	(PVOID *)&MiLastFree
 };
 
@@ -312,7 +312,7 @@ BOOLEAN MmInitSystem()
 		return FALSE;
 	}
 
-	MiLastFree = MiFirstVad;
+	MiLastFree = MiVadHint = MiFirstVad;
 
 	return TRUE;
 }
