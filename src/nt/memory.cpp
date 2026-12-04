@@ -487,7 +487,206 @@ EXPORTNUM(204) NTSTATUS XBOXAPI NtProtectVirtualMemory
 	PULONG OldProtect
 )
 {
-	RIP_UNIMPLEMENTED();
+	ULONG CapturedBase = *(ULONG *)BaseAddress;
+	ULONG CapturedSize = *RegionSize;
+
+	// Invalid base address
+	if (CapturedBase > HIGHEST_USER_ADDRESS) {
+		return STATUS_INVALID_PARAMETER;
+	}
+
+	// Invalid region size
+	if ((HIGHEST_USER_ADDRESS - CapturedBase) < CapturedSize) {
+		return STATUS_INVALID_PARAMETER;
+	}
+
+	// Size cannot be zero
+	if (CapturedSize == 0) {
+		return STATUS_INVALID_PARAMETER;
+	}
+
+	MMPTE NewPermsPte;
+	if (!MiConvertPageToPtePermissions(NewProtect, &NewPermsPte)) {
+		return STATUS_INVALID_PAGE_PROTECTION;
+	}
+
+	ULONG AlignedCapturedBase = ROUND_DOWN_4K(CapturedBase);
+	ULONG AlignedCapturedSize = (PAGES_SPANNED(CapturedBase, CapturedSize)) << PAGE_SHIFT;
+
+	VadLock();
+
+	BOOLEAN Overflow;
+	VAD_NODE *Node = CheckConflictingVAD(AlignedCapturedBase, AlignedCapturedSize, &Overflow);
+
+	if ((Node == nullptr) || Overflow) {
+		// Free VAD or the requested ending address is beyond the VAD, report an error
+		VadUnlock();
+		return STATUS_CONFLICTING_ADDRESSES;
+	}
+
+	PMMPTE Pte = GetPteAddress(AlignedCapturedBase);
+	PMMPTE PteEnd = GetPteAddress(AlignedCapturedBase + AlignedCapturedSize - 1);
+	PMMPTE StartPte = Pte;
+
+	// Ensure that we are not trying to change the permissions of non-committed pages
+	while (Pte <= PteEnd) {
+		if ((Pte == StartPte) || (IsPteOnPdeBoundary(Pte))) {
+			PMMPTE Pde = GetPteAddress(Pte);
+
+			if ((Pde->Hw & PTE_VALID_MASK) == 0) {
+				// Pde is not committed, report an error
+				VadUnlock();
+				return STATUS_NOT_COMMITTED;
+			}
+		}
+
+		if (Pte->Hw == 0) { // might be a guard page so check the whole PTE
+			// Pte is not committed, report an error
+			VadUnlock();
+			return STATUS_NOT_COMMITTED;
+		}
+		++Pte;
+	}
+
+	Pte = StartPte;
+	MMPTE OldPermsPte = NewPermsPte;
+
+	KIRQL OldIrql = MiLock();
+
+	while (Pte <= PteEnd) {
+		if ((Pte->Hw & PTE_VALID_PROTECTION_MASK) != NewPermsPte.Hw) {
+			// The following trick ensures we save only the first page with non-matching pte permissions we encounter
+			if (OldPermsPte.Hw == NewPermsPte.Hw) {
+				OldPermsPte.Hw = (Pte->Hw & PTE_VALID_PROTECTION_MASK);
+			}
+
+			Pte->Hw = ((Pte->Hw & ~PTE_VALID_PROTECTION_MASK) | NewPermsPte.Hw);
+			MiFlushTlbForPage((PVOID)GetVAddrMappedByPte(Pte));
+		}
+		++Pte;
+	}
+
+	MiUnlock(OldIrql);
+	VadUnlock();
+
+	*BaseAddress = (PVOID)AlignedCapturedBase;
+	*RegionSize = AlignedCapturedSize;
+	*OldProtect = MiConvertPteToPagePermissions(OldPermsPte.Hw);
+
+	return STATUS_SUCCESS;
+}
+
+EXPORTNUM(217) NTSTATUS XBOXAPI NtQueryVirtualMemory
+(
+	PVOID BaseAddress,
+	PMEMORY_BASIC_INFORMATION MemoryInformation
+)
+{
+	NT_ASSERT(MemoryInformation);
+
+	ULONG_PTR Address = (ULONG_PTR)BaseAddress;
+
+	if (Address > HIGHEST_VAD_ADDRESS) {
+		// The memory in the user region is allocated in multiples of 64K, so this means that the last possible VAD cannot start beyond HIGHEST_VAD_ADDRESS
+		return STATUS_INVALID_PARAMETER;
+	}
+
+	if (Address < LOWEST_USER_ADDRESS) {
+		// The first 64 KiB is always free
+		MemoryInformation->AllocationBase = NULL;
+		MemoryInformation->AllocationProtect = 0;
+		MemoryInformation->BaseAddress = (PVOID)ROUND_DOWN_4K(Address);
+		MemoryInformation->RegionSize = LOWEST_USER_ADDRESS - ROUND_DOWN_4K(Address);
+		MemoryInformation->State = MEM_FREE;
+		MemoryInformation->Protect = PAGE_NOACCESS;
+		MemoryInformation->Type = 0;
+
+		return STATUS_SUCCESS;
+	}
+
+	VadLock();
+
+	// Locate the VAD containing the supplied address
+	VAD_NODE *Node = GetVADNode(Address);
+	// The VAD node created by MmInitSystem covers the entire user region up to HIGHEST_VAD_ADDRESS, so GetVADNode will always succeed
+	NT_ASSERT(Node);
+
+	if (Node->m_Vad.m_Type == Free) {
+		MemoryInformation->AllocationBase = NULL;
+		MemoryInformation->AllocationProtect = 0;
+		MemoryInformation->BaseAddress = (PVOID)ROUND_DOWN_4K(Address);
+		MemoryInformation->RegionSize = Node->m_Start + Node->m_Vad.m_Size - ROUND_DOWN_4K(Address);
+		MemoryInformation->State = MEM_FREE;
+		MemoryInformation->Protect = PAGE_NOACCESS;
+		MemoryInformation->Type = 0;
+
+		VadUnlock();
+		return STATUS_SUCCESS;
+	}
+
+	PMMPTE Pte = GetPteAddress(Address);
+	PMMPTE PteEnd = GetPteAddress(Node->m_Start + Node->m_Vad.m_Size - 1);
+	PMMPTE Pde = GetPteAddress(Pte);
+	PMMPTE StartPte = Pte;
+	DWORD CurrentState = MEM_RESERVE, PermissionsOfFirstPte = 0, CurrentProtect = 0;
+
+	if ((Pde->Hw & PTE_VALID_MASK) && Pte->Hw) { // might be a guard page so check the whole PTE
+		CurrentState = MEM_COMMIT;
+		PermissionsOfFirstPte = Pte->Hw & PTE_VALID_PROTECTION_MASK;
+		CurrentProtect = MiConvertPteToPagePermissions(PermissionsOfFirstPte);
+	}
+
+	while (Pte <= PteEnd) {
+		if ((Pte == StartPte) || IsPteOnPdeBoundary(Pte)) {
+			Pde = GetPteAddress(Pte);
+
+			if ((Pde->Hw & PTE_VALID_MASK) == 0) {
+				// Pde is invalid but we are looking for committed memory, so stop now
+				if (CurrentState == MEM_COMMIT) {
+					break;
+				}
+
+				// Pde is invalid and we are looking for reserved memory, so skip this pde and keep searching if we are not at PteEnd yet
+				Pte = (PMMPTE)GetVAddrMappedByPte(Pde + 1);
+				continue;
+			}
+		}
+
+		if (Pte->Hw) { // might be a guard page so check the whole PTE
+			// Pte is valid but we are looking for reserved memory, so stop now
+			if (CurrentState == MEM_RESERVE) {
+				break;
+			}
+
+			// Pte is valid but its permissions are different, so stop now
+			if ((Pte->Hw & PTE_VALID_PROTECTION_MASK) != PermissionsOfFirstPte) {
+				break;
+			}
+		}
+		else {
+			// Pte is invalid but we are looking for committed memory, so stop now
+			if (CurrentState == MEM_COMMIT) {
+				break;
+			}
+		}
+		++Pte;
+	}
+
+	// This can happen if we reach PteEnd in the loop above (and Pte will be PteEnd + 1) or if we are looking for reserved memory and
+	// Pte/PteEnd are inside a single page: in this case, GetVAddrMappedByPte(Pde + 1) will make Pte much larger than PteEnd, hence this check
+	if (Pte > PteEnd) {
+		Pte = PteEnd + 1;
+	}
+
+	MemoryInformation->AllocationBase = (PVOID)Node->m_Start;
+	MemoryInformation->AllocationProtect = Node->m_Vad.m_Protect;
+	MemoryInformation->BaseAddress = (PVOID)ROUND_DOWN_4K(Address);
+	MemoryInformation->RegionSize = GetVAddrMappedByPte(Pte) - ROUND_DOWN_4K(Address);
+	MemoryInformation->State = CurrentState;
+	MemoryInformation->Protect = CurrentProtect;
+	MemoryInformation->Type = MEM_PRIVATE;
+
+	VadUnlock();
 
 	return STATUS_SUCCESS;
 }

@@ -24,6 +24,17 @@
 #include "io.hpp"
 
 
+struct MEMORY_BASIC_INFORMATION {
+	PVOID BaseAddress;
+	PVOID AllocationBase;
+	DWORD AllocationProtect;
+	SIZE_T RegionSize;
+	DWORD State;
+	DWORD Protect;
+	DWORD Type;
+};
+using PMEMORY_BASIC_INFORMATION = MEMORY_BASIC_INFORMATION *;
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -127,6 +138,12 @@ EXPORTNUM(215) DLLEXPORT NTSTATUS XBOXAPI NtQuerySymbolicLinkObject
 	HANDLE LinkHandle,
 	PSTRING LinkTarget,
 	PULONG ReturnedLength
+);
+
+EXPORTNUM(217) DLLEXPORT NTSTATUS XBOXAPI NtQueryVirtualMemory
+(
+	PVOID BaseAddress,
+	PMEMORY_BASIC_INFORMATION MemoryInformation
 );
 
 EXPORTNUM(218) DLLEXPORT NTSTATUS XBOXAPI NtQueryVolumeInformationFile

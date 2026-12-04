@@ -308,7 +308,8 @@ BOOLEAN MmInitSystem()
 		return FALSE;
 	}
 
-	if (InsertVADNode(LOWEST_USER_ADDRESS, HIGHEST_USER_ADDRESS, Free, PAGE_NOACCESS) == FALSE) {
+	// Tested on hw: the VADs track the user region up to HIGHEST_VAD_ADDRESS and not up to HIGHEST_USER_ADDRESS like it might seem
+	if (InsertVADNode(LOWEST_USER_ADDRESS, HIGHEST_VAD_ADDRESS + 1 - LOWEST_USER_ADDRESS, Free, PAGE_NOACCESS) == FALSE) {
 		return FALSE;
 	}
 

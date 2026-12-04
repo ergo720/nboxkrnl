@@ -254,7 +254,7 @@ ULONG KernelThunkTable[379] =
 	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&NtQuerySemaphore),                        // 0x00D6 (214)
 	(ULONG)FUNC(&NtQuerySymbolicLinkObject),               // 0x00D7 (215)
 	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&NtQueryTimer),                            // 0x00D8 (216)
-	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&NtQueryVirtualMemory),                    // 0x00D9 (217)
+	(ULONG)FUNC(&NtQueryVirtualMemory),                    // 0x00D9 (217)
 	(ULONG)FUNC(&NtQueryVolumeInformationFile),            // 0x00DA (218)
 	(ULONG)FUNC(&NtReadFile),                              // 0x00DB (219)
 	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&NtReadFileScatter),                       // 0x00DC (220)

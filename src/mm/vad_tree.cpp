@@ -534,8 +534,9 @@ VAD_NODE *CheckConflictingVAD(ULONG Addr, ULONG Size, BOOLEAN *Overflow)
 	VAD_NODE *Node = GetVADNode(Addr);
 
 	if (Node == nullptr) {
-		// Pretend we are overflowing since an overflow is always an error. Otherwise, nullptr will be interpreted
-		// as a found free VAD.
+		// Pretend we are overflowing since an overflow is always an error. Otherwise, nullptr will be interpreted as a found free VAD.
+		// This will happen when NtFreeVirtualMemory and NtProtectVirtualMemory are called with an address higher than HIGHEST_VAD_ADDRESS
+		// but lower than HIGHEST_USER_ADDRESS
 
 		*Overflow = TRUE;
 		return Node;
