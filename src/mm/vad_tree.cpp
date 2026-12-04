@@ -235,7 +235,7 @@ static VAD_NODE *EraseVADNode(VAD_NODE *Node, ULONG Start)
 			if (Node == MiFirstVad) {
 				MiFirstVad = nullptr; // set to the parent node, if any, by the caller
 			}
-			else if (Node == MiVadHint) {
+			if (Node == MiVadHint) {
 				MiVadHint = MiVadRoot;
 			}
 			ExFreePool(Node);
@@ -523,7 +523,7 @@ VAD_NODE *CheckConflictingVAD(ULONG Addr, ULONG Size, BOOLEAN *Overflow)
 {
 	*Overflow = FALSE;
 
-	if ((MiVadHint->m_Vad.m_Type != Free) && (Addr >= MiVadHint->m_Start) && (Addr < (MiVadHint->m_Start + Size))) {
+	if ((MiVadHint->m_Vad.m_Type != Free) && (Addr >= MiVadHint->m_Start) && (Addr < (MiVadHint->m_Start + MiVadHint->m_Vad.m_Size))) {
 		if ((MiVadHint->m_Start + MiVadHint->m_Vad.m_Size) < (Addr + Size)) {
 			*Overflow = TRUE;
 		}
