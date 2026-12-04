@@ -171,6 +171,7 @@ file (GLOB SOURCES
  "${NBOXKRNL_ROOT_DIR}/src/mm/mm.cpp"
  "${NBOXKRNL_ROOT_DIR}/src/mm/vad_tree.cpp"
  "${NBOXKRNL_ROOT_DIR}/src/nt/control.cpp"
+ "${NBOXKRNL_ROOT_DIR}/src/nt/event.cpp"
  "${NBOXKRNL_ROOT_DIR}/src/nt/file.cpp"
  "${NBOXKRNL_ROOT_DIR}/src/nt/memory.cpp"
  "${NBOXKRNL_ROOT_DIR}/src/nt/mutant.cpp"
