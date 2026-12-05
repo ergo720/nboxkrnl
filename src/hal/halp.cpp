@@ -81,6 +81,11 @@ static BOOL HalpIsCmosUpdatingTime()
 	return inb(CMOS_PORT_DATA) & 0x80;
 }
 
+static BYTE HalpBinaryToCmos(USHORT Value, BYTE RegisterB)
+{
+	return (RegisterB & 0x04) ? (BYTE)Value : (BYTE)(((Value / 10) << 4) | (Value % 10)); // binary -> bcd
+}
+
 BYTE HalpReadCmosRegister(BYTE Register)
 {
 	outb(CMOS_PORT_CMD, Register);
@@ -147,6 +152,32 @@ VOID HalpReadCmosTime(PTIME_FIELDS TimeFields)
 
 	// Calculate the full 4-digit year
 	TimeFields->Year += (Century * 100);
+}
+
+VOID HalpWriteCmosTime(PTIME_FIELDS TimeFields)
+{
+	BYTE RegisterB = HalpReadCmosRegister(0x0B);
+
+	BYTE Hour;
+	if (RegisterB & 0x02) {
+		Hour = HalpBinaryToCmos(TimeFields->Hour, RegisterB);
+	}
+	else { // 24 -> 12 hour format, with bit 7 set for pm
+		USHORT Hour12 = TimeFields->Hour % 12;
+		Hour = HalpBinaryToCmos(Hour12 ? Hour12 : 12, RegisterB) | ((TimeFields->Hour >= 12) ? 0x80 : 0);
+	}
+
+	// Set the SET bit of register B to stop the clock from updating while we change it
+	HalpWriteCmosRegister(0x0B, RegisterB | 0x80);
+	HalpWriteCmosRegister(0x00, HalpBinaryToCmos(TimeFields->Second, RegisterB));
+	HalpWriteCmosRegister(0x02, HalpBinaryToCmos(TimeFields->Minute, RegisterB));
+	HalpWriteCmosRegister(0x04, Hour);
+	HalpWriteCmosRegister(0x06, HalpBinaryToCmos(TimeFields->Weekday + 1, RegisterB));
+	HalpWriteCmosRegister(0x07, HalpBinaryToCmos(TimeFields->Day, RegisterB));
+	HalpWriteCmosRegister(0x08, HalpBinaryToCmos(TimeFields->Month, RegisterB));
+	HalpWriteCmosRegister(0x09, HalpBinaryToCmos(TimeFields->Year % 100, RegisterB));
+	HalpWriteCmosRegister(0x7F, HalpBinaryToCmos(TimeFields->Year / 100, RegisterB));
+	HalpWriteCmosRegister(0x0B, RegisterB & ~0x80);
 }
 
 VOID HalpShutdownSystem()

@@ -177,6 +177,7 @@ file (GLOB SOURCES
  "${NBOXKRNL_ROOT_DIR}/src/nt/mutant.cpp"
  "${NBOXKRNL_ROOT_DIR}/src/nt/objects.cpp"
  "${NBOXKRNL_ROOT_DIR}/src/nt/services.cpp"
+ "${NBOXKRNL_ROOT_DIR}/src/nt/time.cpp"
  "${NBOXKRNL_ROOT_DIR}/src/ob/ob.cpp"
  "${NBOXKRNL_ROOT_DIR}/src/ob/obp.cpp"
  "${NBOXKRNL_ROOT_DIR}/src/ps/ps.cpp"
