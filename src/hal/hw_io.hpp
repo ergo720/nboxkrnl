@@ -21,8 +21,9 @@
 #pragma once
 
 // CMOS I/O ports
-#define CMOS_PORT_CMD 0x70
-#define CMOS_PORT_DATA 0x71
+#define CMOS_PORT_CMD      0x70
+#define CMOS_PORT_DATA     0x71
+#define CMOS_PORT_EXT_CMD  0x72
 
 // PIT I/O ports
 #define PIT_CHANNEL0_DATA  0x40

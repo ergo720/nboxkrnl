@@ -93,6 +93,8 @@ VOID HalpInitACPI();
 VOID HalpInitSMCstate();
 VOID HalpReadCmosTime(PTIME_FIELDS TimeFields);
 VOID HalpWriteCmosTime(PTIME_FIELDS TimeFields);
+VOID HalpSetCmosAsValid();
+BOOLEAN HalpIsCmosValid();
 VOID HalpCheckUnmaskedInt();
 VOID XBOXAPI HalpSciDpcRoutine(PKDPC Dpc, PVOID DeferredContext, PVOID SystemArgument1, PVOID SystemArgument2);
 VOID XBOXAPI HalpSmbusDpcRoutine(PKDPC Dpc, PVOID DeferredContext, PVOID SystemArgument1, PVOID SystemArgument2);
@@ -104,5 +106,5 @@ NTSTATUS HalpReadSMBusBlock(UCHAR SlaveAddress, UCHAR CommandCode, UCHAR ReadAmo
 NTSTATUS HalpWriteSMBusBlock(UCHAR SlaveAddress, UCHAR CommandCode, UCHAR WriteAmount, BYTE *Buffer);
 VOID HalpServiceNextSMBusInterrupt();
 BOOLEAN HalpCalibrateStallExecution();
-BYTE HalpReadCmosRegister(BYTE Register);
-VOID HalpWriteCmosRegister(BYTE Register, BYTE Data);
+BYTE HalpReadCmosRegister(BYTE RegisterCmd, BYTE RegisterIdx);
+VOID HalpWriteCmosRegister(BYTE RegisterCmd, BYTE RegisterIdx, BYTE Data);

@@ -717,14 +717,14 @@ BOOLEAN HalpCalibrateStallExecution()
 	outb(PIC_SLAVE_DATA, PicImr);
 	KiIdt[IDT_INT_VECTOR_BASE + 8] = BUILD_IDT_ENTRY(HalpCmosIsr);
 
-	BYTE OldRegisterA = HalpReadCmosRegister(0x0A);
-	BYTE OldRegisterB = HalpReadCmosRegister(0x0B);
-	HalpReadCmosRegister(0x0C); // clear existing interrupts
+	BYTE OldRegisterA = HalpReadCmosRegister(CMOS_PORT_CMD, 0x0A);
+	BYTE OldRegisterB = HalpReadCmosRegister(CMOS_PORT_CMD, 0x0B);
+	HalpReadCmosRegister(CMOS_PORT_CMD, 0x0C); // clear existing interrupts
 	BYTE NewRegisterA = 0b00101101; // select 32.768 KHz freq and 125 ms periodic interrupt rate
 	BYTE NewRegisterB = (OldRegisterB | (1 << 6)); // enable periodic interrupt
 
-	HalpWriteCmosRegister(0x0A, NewRegisterA);
-	HalpWriteCmosRegister(0x0B, NewRegisterB);
+	HalpWriteCmosRegister(CMOS_PORT_CMD, 0x0A, NewRegisterA);
+	HalpWriteCmosRegister(CMOS_PORT_CMD, 0x0B, NewRegisterB);
 
 	DWORD LoopCount = 0;
 
@@ -748,8 +748,8 @@ BOOLEAN HalpCalibrateStallExecution()
 		return FALSE;
 	}
 
-	HalpWriteCmosRegister(0x0B, OldRegisterB & 7); // disable all CMOS interrupts
-	HalpWriteCmosRegister(0x0A, OldRegisterA);
+	HalpWriteCmosRegister(CMOS_PORT_CMD, 0x0B, OldRegisterB & 7); // disable all CMOS interrupts
+	HalpWriteCmosRegister(CMOS_PORT_CMD, 0x0A, OldRegisterA);
 	HalpIntDisabled |= (1 << 8);
 	PicImr = (HalpIntDisabled >> 8) & 0xFF;
 	outb(PIC_SLAVE_DATA, PicImr); // mask CMOS IRQ again

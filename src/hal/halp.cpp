@@ -86,15 +86,40 @@ static BYTE HalpBinaryToCmos(USHORT Value, BYTE RegisterB)
 	return (RegisterB & 0x04) ? (BYTE)Value : (BYTE)(((Value / 10) << 4) | (Value % 10)); // binary -> bcd
 }
 
-BYTE HalpReadCmosRegister(BYTE Register)
+static VOID HalpWriteCmosAsPattern(BYTE NumberOfBytes, BYTE RegisterOffset)
 {
-	outb(CMOS_PORT_CMD, Register);
+	BYTE Pattern = 0x55;
+	for (BYTE i = 0; i < NumberOfBytes; ++i) {
+		BYTE RegisterIdx = RegisterOffset + i;
+		HalpWriteCmosRegister(CMOS_PORT_EXT_CMD, RegisterIdx, Pattern);
+		Pattern = ~Pattern; // alternates between 0x55 and 0xAA
+	}
+}
+
+static BOOLEAN HalpReadCmosAsPattern(BYTE NumberOfBytes, BYTE RegisterOffset)
+{
+	BYTE Pattern = 0xAA;
+	for (BYTE i = 0; i < NumberOfBytes; ++i) {
+		BYTE RegisterIdx = RegisterOffset + i;
+		BYTE Value = HalpReadCmosRegister(CMOS_PORT_EXT_CMD, RegisterIdx);
+		Pattern = ~Pattern; // alternates between 0xAA and 0x55
+		if (Pattern != Value) {
+			return FALSE;
+		}
+	}
+
+	return TRUE;
+}
+
+BYTE HalpReadCmosRegister(BYTE RegisterCmd, BYTE RegisterIdx)
+{
+	outb(RegisterCmd, RegisterIdx);
 	return inb(CMOS_PORT_DATA);
 }
 
-VOID HalpWriteCmosRegister(BYTE Register, BYTE Data)
+VOID HalpWriteCmosRegister(BYTE RegisterCmd, BYTE RegisterIdx, BYTE Data)
 {
-	outb(CMOS_PORT_CMD, Register);
+	outb(RegisterCmd, RegisterIdx);
 	outb(CMOS_PORT_DATA, Data);
 }
 
@@ -103,13 +128,13 @@ VOID HalpReadCmosTime(PTIME_FIELDS TimeFields)
 	while (HalpIsCmosUpdatingTime()) {}
 
 	TimeFields->Millisecond = 0;
-	TimeFields->Second = HalpReadCmosRegister(0x00);
-	TimeFields->Minute = HalpReadCmosRegister(0x02);
-	TimeFields->Hour = HalpReadCmosRegister(0x04);
-	TimeFields->Day = HalpReadCmosRegister(0x07);
-	TimeFields->Month = HalpReadCmosRegister(0x08);
-	TimeFields->Year = HalpReadCmosRegister(0x09);
-	BYTE Century = HalpReadCmosRegister(0x7F);
+	TimeFields->Second = HalpReadCmosRegister(CMOS_PORT_CMD, 0x00);
+	TimeFields->Minute = HalpReadCmosRegister(CMOS_PORT_CMD, 0x02);
+	TimeFields->Hour = HalpReadCmosRegister(CMOS_PORT_CMD, 0x04);
+	TimeFields->Day = HalpReadCmosRegister(CMOS_PORT_CMD, 0x07);
+	TimeFields->Month = HalpReadCmosRegister(CMOS_PORT_CMD, 0x08);
+	TimeFields->Year = HalpReadCmosRegister(CMOS_PORT_CMD, 0x09);
+	BYTE Century = HalpReadCmosRegister(CMOS_PORT_CMD, 0x7F);
 	USHORT LastSecond, LastMinute, LastHour, LastDay, LastMonth, LastYear, LastCentury;
 
 	do {
@@ -123,18 +148,18 @@ VOID HalpReadCmosTime(PTIME_FIELDS TimeFields)
 
 		while (HalpIsCmosUpdatingTime()) {}
 
-		TimeFields->Second = HalpReadCmosRegister(0x00);
-		TimeFields->Minute = HalpReadCmosRegister(0x02);
-		TimeFields->Hour = HalpReadCmosRegister(0x04);
-		TimeFields->Day = HalpReadCmosRegister(0x07);
-		TimeFields->Month = HalpReadCmosRegister(0x08);
-		TimeFields->Year = HalpReadCmosRegister(0x09);
-		Century = HalpReadCmosRegister(0x7F);
+		TimeFields->Second = HalpReadCmosRegister(CMOS_PORT_CMD, 0x00);
+		TimeFields->Minute = HalpReadCmosRegister(CMOS_PORT_CMD, 0x02);
+		TimeFields->Hour = HalpReadCmosRegister(CMOS_PORT_CMD, 0x04);
+		TimeFields->Day = HalpReadCmosRegister(CMOS_PORT_CMD, 0x07);
+		TimeFields->Month = HalpReadCmosRegister(CMOS_PORT_CMD, 0x08);
+		TimeFields->Year = HalpReadCmosRegister(CMOS_PORT_CMD, 0x09);
+		Century = HalpReadCmosRegister(CMOS_PORT_CMD, 0x7F);
 
 	} while ((LastSecond != TimeFields->Second) || (LastMinute != TimeFields->Minute) || (LastHour != TimeFields->Hour) ||
 		(LastDay != TimeFields->Day) || (LastMonth != TimeFields->Month) || (LastYear != TimeFields->Year) || (LastCentury != Century));
 
-	BYTE RegisterB = HalpReadCmosRegister(0x0B);
+	BYTE RegisterB = HalpReadCmosRegister(CMOS_PORT_CMD, 0x0B);
 
 	if (!(RegisterB & 0x04)) { // bcd -> binary
 		TimeFields->Second = (TimeFields->Second & 0x0F) + ((TimeFields->Second / 16) * 10);
@@ -156,7 +181,7 @@ VOID HalpReadCmosTime(PTIME_FIELDS TimeFields)
 
 VOID HalpWriteCmosTime(PTIME_FIELDS TimeFields)
 {
-	BYTE RegisterB = HalpReadCmosRegister(0x0B);
+	BYTE RegisterB = HalpReadCmosRegister(CMOS_PORT_CMD, 0x0B);
 
 	BYTE Hour;
 	if (RegisterB & 0x02) {
@@ -168,16 +193,32 @@ VOID HalpWriteCmosTime(PTIME_FIELDS TimeFields)
 	}
 
 	// Set the SET bit of register B to stop the clock from updating while we change it
-	HalpWriteCmosRegister(0x0B, RegisterB | 0x80);
-	HalpWriteCmosRegister(0x00, HalpBinaryToCmos(TimeFields->Second, RegisterB));
-	HalpWriteCmosRegister(0x02, HalpBinaryToCmos(TimeFields->Minute, RegisterB));
-	HalpWriteCmosRegister(0x04, Hour);
-	HalpWriteCmosRegister(0x06, HalpBinaryToCmos(TimeFields->Weekday + 1, RegisterB));
-	HalpWriteCmosRegister(0x07, HalpBinaryToCmos(TimeFields->Day, RegisterB));
-	HalpWriteCmosRegister(0x08, HalpBinaryToCmos(TimeFields->Month, RegisterB));
-	HalpWriteCmosRegister(0x09, HalpBinaryToCmos(TimeFields->Year % 100, RegisterB));
-	HalpWriteCmosRegister(0x7F, HalpBinaryToCmos(TimeFields->Year / 100, RegisterB));
-	HalpWriteCmosRegister(0x0B, RegisterB & ~0x80);
+	// NOTE: write the century before the year because the value of the year depends on the value of the century
+	HalpWriteCmosRegister(CMOS_PORT_CMD, 0x0B, RegisterB | 0x80);
+	HalpWriteCmosRegister(CMOS_PORT_CMD, 0x00, HalpBinaryToCmos(TimeFields->Second, RegisterB));
+	HalpWriteCmosRegister(CMOS_PORT_CMD, 0x02, HalpBinaryToCmos(TimeFields->Minute, RegisterB));
+	HalpWriteCmosRegister(CMOS_PORT_CMD, 0x04, Hour);
+	HalpWriteCmosRegister(CMOS_PORT_CMD, 0x06, HalpBinaryToCmos(TimeFields->Weekday + 1, RegisterB));
+	HalpWriteCmosRegister(CMOS_PORT_CMD, 0x07, HalpBinaryToCmos(TimeFields->Day, RegisterB));
+	HalpWriteCmosRegister(CMOS_PORT_CMD, 0x08, HalpBinaryToCmos(TimeFields->Month, RegisterB));
+	HalpWriteCmosRegister(CMOS_PORT_CMD, 0x7F, HalpBinaryToCmos(TimeFields->Year / 100, RegisterB));
+	HalpWriteCmosRegister(CMOS_PORT_CMD, 0x09, HalpBinaryToCmos(TimeFields->Year % 100, RegisterB));
+	HalpWriteCmosRegister(CMOS_PORT_CMD, 0x0B, RegisterB & ~0x80);
+}
+
+VOID HalpSetCmosAsValid()
+{
+	HalpWriteCmosAsPattern(0x60, 0x10);
+	HalpWriteCmosAsPattern(0x80, 0x80);
+}
+
+BOOLEAN HalpIsCmosValid()
+{
+	if (HalpReadCmosAsPattern(0x60, 0x10) == FALSE) {
+		return FALSE;
+	}
+
+	return HalpReadCmosAsPattern(0x80, 0x80);
 }
 
 VOID HalpShutdownSystem()

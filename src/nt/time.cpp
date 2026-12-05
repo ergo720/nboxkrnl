@@ -42,6 +42,8 @@ EXPORTNUM(228) NTSTATUS XBOXAPI NtSetSystemTime
 	TIME_FIELDS TimeFields;
 	RtlTimeToTimeFields(&NewSystemTime, &TimeFields);
 	HalpWriteCmosTime(&TimeFields);
+	HalpSetCmosAsValid();
+
 	if (PreviousTime) {
 		*PreviousTime = OldSystemTime;
 	}
