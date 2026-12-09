@@ -1231,7 +1231,7 @@
  *
  * Uncomment this macro to disable the built-in platform entropy functions.
  */
-#define MBEDTLS_NO_PLATFORM_ENTROPY // nboxkrnl -> ENABLED
+//#define MBEDTLS_NO_PLATFORM_ENTROPY
 
 /**
  * \def MBEDTLS_ENTROPY_FORCE_SHA256
@@ -2468,7 +2468,7 @@
  *
  * PEM_PARSE uses AES for decrypting encrypted keys.
  */
-#define MBEDTLS_AES_C
+//#define MBEDTLS_AES_C // nboxkrnl -> DISABLED
 
 /**
  * \def MBEDTLS_ASN1_PARSE_C
@@ -2765,7 +2765,7 @@
  *
  * This module provides the CTR_DRBG AES random number generator.
  */
-#define MBEDTLS_CTR_DRBG_C
+//#define MBEDTLS_CTR_DRBG_C nboxkrnl -> DISABLED
 
 /**
  * \def MBEDTLS_DEBUG_C
@@ -2903,7 +2903,7 @@
  *
  * This module provides a generic entropy pool
  */
-#define MBEDTLS_ENTROPY_C
+//#define MBEDTLS_ENTROPY_C nboxkrnl -> DISABLED
 
 /**
  * \def MBEDTLS_ERROR_C
@@ -3486,7 +3486,7 @@
  * This module adds support for SHA-256.
  * This module is required for the SSL/TLS 1.2 PRF function.
  */
-#define MBEDTLS_SHA256_C
+//#define MBEDTLS_SHA256_C nboxkrnl -> DISABLED
 
 /**
  * \def MBEDTLS_SHA256_USE_ARMV8_A_CRYPTO_IF_PRESENT

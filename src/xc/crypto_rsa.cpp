@@ -1,10 +1,6 @@
 #include "mbedtls/rsa.h"
-#include "mbedtls/ctr_drbg.h"
 #include "kernel_mbedtls_ext.h"
 #include "xc.hpp"
-#include "mm.hpp"
-#include "ke.hpp"
-#include "rtl.hpp"
 #include "ex.hpp"
 #include <string.h>
 
@@ -22,100 +18,12 @@ static constexpr unsigned char RSApkcs1paddingtable[3][16] = {
 	{ 0x00, 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00 }
 };
 
-static int ctr_drbg_was_seeded = 0;
-static mbedtls_entropy_context entropy;
-static mbedtls_ctr_drbg_context ctr_drbg;
-static INITIALIZE_GLOBAL_CRITICAL_SECTION(ctr_drbg_lock);
-
 
 static void reverse_bytes(uint8_t *dst, const uint8_t *src, size_t n)
 {
 	for (size_t i = 0; i < n; i++) {
 		dst[i] = src[n - 1 - i];
 	}
-}
-
-static void fill_from_words(unsigned char *out, size_t len, const void *src, size_t src_len)
-{
-	const unsigned char *s = (const unsigned char *)src;
-	size_t i;
-	for (i = 0; i < len; i++) {
-		out[i] = s[i % src_len] ^ (unsigned char)(i * 31);
-	}
-}
-
-static int poll_tsc(void *d, unsigned char *out, size_t len, size_t *olen)
-{
-	DBG_UNREFERENCED_LOCAL_VARIABLE(d);
-	unsigned int lo, hi;
-	// clang-format off
-	__asm {
-		rdtsc
-		mov lo, eax
-		mov hi, edx
-	}
-	// clang-format on
-	unsigned int words[2] = { lo, hi };
-	fill_from_words(out, len, words, sizeof(words));
-	*olen = len;
-	return 0;
-}
-
-static int poll_kernel_time(void *d, unsigned char *out, size_t len, size_t *olen)
-{
-	DBG_UNREFERENCED_LOCAL_VARIABLE(d);
-	LARGE_INTEGER t;
-	KeQuerySystemTime(&t);
-	ULONG ticks = KeTickCount;
-	unsigned char buf[12];
-	memcpy(buf, &t.LowPart, 4);
-	memcpy(buf + 4, &t.HighPart, 4);
-	memcpy(buf + 8, &ticks, 4);
-	fill_from_words(out, len, buf, sizeof(buf));
-	*olen = len;
-	return 0;
-}
-
-static int poll_memory(void *d, unsigned char *out, size_t len, size_t *olen)
-{
-	DBG_UNREFERENCED_LOCAL_VARIABLE(d);
-	MM_STATISTICS stats;
-	stats.Length = sizeof(stats);
-	MmQueryStatistics(&stats);
-	fill_from_words(out, len, &stats.AvailablePages, sizeof(stats.AvailablePages));
-	*olen = len;
-	return 0;
-}
-
-static int seed_xbox_drbg()
-{
-	int ret = 1;
-	RtlEnterCriticalSection(&ctr_drbg_lock);
-
-	mbedtls_entropy_init(&entropy);
-	mbedtls_ctr_drbg_init(&ctr_drbg);
-
-	if (mbedtls_entropy_add_source(&entropy, poll_tsc, NULL, 16, MBEDTLS_ENTROPY_SOURCE_STRONG) != 0) {
-		goto done;
-	}
-
-	if (mbedtls_entropy_add_source(&entropy, poll_kernel_time, NULL, 8, MBEDTLS_ENTROPY_SOURCE_WEAK) != 0) {
-		goto done;
-	}
-
-	if (mbedtls_entropy_add_source(&entropy, poll_memory, NULL, 4, MBEDTLS_ENTROPY_SOURCE_WEAK) != 0) {
-		goto done;
-	}
-
-	if (mbedtls_ctr_drbg_seed(&ctr_drbg, mbedtls_entropy_func, &entropy, (const unsigned char *)"xbox_rsa", 8) != 0) {
-		goto done;
-	}
-	ctr_drbg_was_seeded = 1;
-	ret = 0;
-
-done:
-	RtlLeaveCriticalSection(&ctr_drbg_lock);
-	return ret;
 }
 
 /* Raw RSA public-key operation, compatible with BSafeEncPublic. Returns 1 on success, 0 on failure. */
@@ -263,13 +171,6 @@ unsigned XBOXAPI bsafe_dec_private(const uint8_t *key, const uint8_t *buff_in, u
 	e[2] = (uint8_t)(pubexp >> 8);
 	e[3] = (uint8_t)(pubexp);
 
-	if (ctr_drbg_was_seeded == 0) {
-		if (seed_xbox_drbg() != 0) {
-			SecureZeroMemory(buff, keylen * 5);
-			ExFreePool(buff);
-			return 0;
-		}
-	}
 	mbedtls_rsa_init(&ctx);
 
 	if (mbedtls_rsa_import_raw(&ctx,
@@ -285,13 +186,10 @@ unsigned XBOXAPI bsafe_dec_private(const uint8_t *key, const uint8_t *buff_in, u
 		goto done;
 	}
 
-	RtlEnterCriticalSection(&ctr_drbg_lock);
-	if (mbedtls_rsa_private(&ctx, mbedtls_ctr_drbg_random, &ctr_drbg, in_be, out_be) != 0) {
-		RtlLeaveCriticalSection(&ctr_drbg_lock);
+	if (mbedtls_rsa_private(&ctx, nullptr, nullptr, in_be, out_be) != 0) {
 		goto done;
 	}
 
-	RtlLeaveCriticalSection(&ctr_drbg_lock);
 	reverse_bytes(buff_out, out_be, keylen);
 	ok = 1;
 

@@ -132,7 +132,7 @@
     defined(MBEDTLS_SSL_TLS_C) || \
     defined(MBEDTLS_X509_USE_C) || \
     defined(MBEDTLS_X509_CREATE_C)
-#define MBEDTLS_MD_LIGHT
+//#define MBEDTLS_MD_LIGHT nboxkrnl -> DISABLED
 #endif
 
 #if defined(MBEDTLS_MD_LIGHT)
@@ -417,8 +417,8 @@
  * and write RSA private/public keys without relying on the PK one. Of course
  * this needs ASN1 support to do so, so we enable it here. */
 #if defined(MBEDTLS_RSA_C)
-#define MBEDTLS_ASN1_PARSE_C
-#define MBEDTLS_ASN1_WRITE_C
+//#define MBEDTLS_ASN1_PARSE_C nboxkrnl -> DISABLED
+//#define MBEDTLS_ASN1_WRITE_C nboxkrnl -> DISABLED
 #endif
 
 /* MBEDTLS_PK_PARSE_EC_COMPRESSED is introduced in Mbed TLS version 3.5, while
