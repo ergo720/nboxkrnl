@@ -34,7 +34,7 @@ static_assert(sizeof(IoRequest) == 44);
 static_assert(sizeof(IoInfoBlockOc) == 36);
 
 
-const char *NboxkrnlVersion = _NBOXKRNL_VERSION;
+const char *NboxkrnlVersion = _NBOXKRNL_VERSION  " (Built on " __DATE__ ")";
 
 XBOX_KEY_DATA XboxCERTKey;
 
