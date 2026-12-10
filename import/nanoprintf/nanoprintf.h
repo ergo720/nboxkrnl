@@ -3,7 +3,7 @@
    charles.nicholson+nanoprintf@gmail.com
    dual-licensed under 0bsd and unlicense, take your pick. see eof for details. */
 
-// NOTE: slightly modified version to accomodate nboxkrnl. Changed line are marked with "nboxkrnl"
+// NOTE: slightly modified version to accommodate nboxkrnl. Changed line are marked with "nboxkrnl"
 
 #ifndef NANOPRINTF_H_INCLUDED
 #define NANOPRINTF_H_INCLUDED
