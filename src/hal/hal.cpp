@@ -271,3 +271,75 @@ EXPORTNUM(50) NTSTATUS XBOXAPI HalWriteSMBusValue
 
 	return Status;
 }
+
+EXPORTNUM(329) VOID XBOXAPI READ_PORT_BUFFER_UCHAR
+(
+	PUCHAR Port,
+	PUCHAR Buffer,
+	ULONG  Count
+)
+{
+	while (Count-- > 0) {
+		*Buffer++ = inb((USHORT)Port);
+	}
+}
+
+EXPORTNUM(330) VOID XBOXAPI READ_PORT_BUFFER_USHORT
+(
+	PUSHORT Port,
+	PUSHORT Buffer,
+	ULONG  Count
+)
+{
+	while (Count-- > 0) {
+		*Buffer++ = inw((USHORT)Port);
+	}
+}
+
+EXPORTNUM(331) VOID XBOXAPI READ_PORT_BUFFER_ULONG
+(
+	PULONG Port,
+	PULONG Buffer,
+	ULONG  Count
+)
+{
+	while (Count-- > 0) {
+		*Buffer++ = inl((USHORT)Port);
+	}
+}
+
+EXPORTNUM(332) VOID XBOXAPI WRITE_PORT_BUFFER_UCHAR
+(
+	PUCHAR Port,
+	PUCHAR Buffer,
+	ULONG Count
+)
+{
+	while (Count-- > 0) {
+		outb((USHORT)Port, *Buffer++);
+	}
+}
+
+EXPORTNUM(333) VOID XBOXAPI WRITE_PORT_BUFFER_USHORT
+(
+	PUSHORT Port,
+	PUSHORT Buffer,
+	ULONG Count
+)
+{
+	while (Count-- > 0) {
+		outw((USHORT)Port, *Buffer++);
+	}
+}
+
+EXPORTNUM(334) VOID XBOXAPI WRITE_PORT_BUFFER_ULONG
+(
+	PULONG Port,
+	PULONG Buffer,
+	ULONG Count
+)
+{
+	while (Count-- > 0) {
+		outl((USHORT)Port, *Buffer++);
+	}
+}
