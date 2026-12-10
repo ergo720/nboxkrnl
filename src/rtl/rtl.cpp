@@ -750,6 +750,69 @@ EXPORTNUM(352) VOID XBOXAPI RtlRip
 	HalpShutdownSystem();
 }
 
+struct buff_ctx
+{
+	char *buff;
+};
+
+static void put_char(int c, void *ctx)
+{
+	buff_ctx *ctx1 = (buff_ctx *)ctx;
+	*ctx1->buff++ = c;
+}
+
+EXPORTNUM(361) INT CDECL RtlSnprintf
+(
+	CHAR *Buffer,
+	SIZE_T Bufsz,
+	const CHAR *Format,
+	...
+)
+{
+	va_list ap;
+	va_start(ap, Format);
+	int ret = npf_vsnprintf(Buffer, Bufsz, Format, ap);
+	va_end(ap);
+	return ret;
+}
+
+EXPORTNUM(362) INT CDECL RtlSprintf
+(
+	CHAR *Buffer,
+	const CHAR *Format,
+	...
+)
+{
+	buff_ctx ctx = { .buff = Buffer };
+	va_list ap;
+	va_start(ap, Format);
+	int ret = npf_vpprintf(put_char, &ctx, Format, ap);
+	va_end(ap);
+	return ret;
+}
+
+EXPORTNUM(363) INT CDECL RtlVsnprintf
+(
+	CHAR *Buffer,
+	SIZE_T Bufsz,
+	const CHAR *Format,
+	va_list Vlist
+)
+{
+	return npf_vsnprintf(Buffer, Bufsz, Format, Vlist);
+}
+
+EXPORTNUM(364) INT CDECL RtlVsprintf
+(
+	CHAR *Buffer,
+	const CHAR *Format,
+	va_list Vlist
+)
+{
+	buff_ctx ctx = { .buff = Buffer };
+	return npf_vpprintf(put_char, &ctx, Format, Vlist);
+}
+
 /*
 * Multiplies two SIZE_T values and stores the result in *Result
 * Returns STATUS_INTEGER_OVERFLOW if the product does not fit in SIZE_T

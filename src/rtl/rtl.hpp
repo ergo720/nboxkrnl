@@ -23,6 +23,7 @@
 #include "..\types.hpp"
 #include "seh.hpp"
 #include "io.hpp"
+#include <stdarg.h>
 
 
 struct RTL_CRITICAL_SECTION {
@@ -303,6 +304,36 @@ EXPORTNUM(320) DLLEXPORT VOID XBOXAPI RtlZeroMemory
 	PVOID ApiName,
 	PVOID Expression,
 	PVOID Message
+);
+
+EXPORTNUM(361) DLLEXPORT INT CDECL RtlSnprintf
+(
+	CHAR *Buffer,
+	SIZE_T Bufsz,
+	const CHAR *Format,
+	...
+);
+
+EXPORTNUM(362) DLLEXPORT INT CDECL RtlSprintf
+(
+	CHAR *Buffer,
+	const CHAR *Format,
+	...
+);
+
+EXPORTNUM(363) DLLEXPORT INT CDECL RtlVsnprintf
+(
+	CHAR *Buffer,
+	SIZE_T Bufsz,
+	const CHAR *Format,
+	va_list Vlist
+);
+
+EXPORTNUM(364) DLLEXPORT INT CDECL RtlVsprintf
+(
+	CHAR *Buffer,
+	const CHAR *Format,
+	va_list Vlist
 );
 
 #ifdef __cplusplus
