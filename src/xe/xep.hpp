@@ -24,4 +24,5 @@
 
 
 BOOLEAN XepVerifyXbeSignature(PXBE_HEADER XbeHeader);
+BOOLEAN XepVerifyXbeSection(PXBE_SECTION Section);
 VOID XepSetupPerTitleKeys(PXBE_HEADER XbeHeader);

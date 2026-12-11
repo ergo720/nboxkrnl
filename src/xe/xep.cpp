@@ -134,6 +134,18 @@ BOOLEAN XepVerifyXbeSignature(PXBE_HEADER XbeHeader)
 	return FALSE;
 }
 
+BOOLEAN XepVerifyXbeSection(PXBE_SECTION Section)
+{
+	UCHAR Digest[A_SHA_DIGEST_LEN];
+	A_SHACalculate((PUCHAR)Section->VirtualAddress, Section->FileSize, (PULONG)Digest);
+
+	if (memcmp(Digest, Section->ShaHash, A_SHA_DIGEST_LEN) == 0) {
+		return TRUE;
+	}
+
+	return FALSE;
+}
+
 VOID XepSetupPerTitleKeys(PXBE_HEADER XbeHeader)
 {
 	UCHAR Digest[A_SHA_DIGEST_LEN];

@@ -282,7 +282,13 @@ EXPORTNUM(327) NTSTATUS XBOXAPI XeLoadSection
 			RtlLeaveCriticalSectionAndRegion(&XepXbeLoaderLock);
 			return Status;
 		}
-
+		// Temporarily disabled, as the function SHA1Transform invoked by XepVerifyXbeSection has an issue when running in lib86cpu. SHA1Transform is
+		// very long with no branches, and crosses a page boundary. lib86cpu doesn't cache blocks that cross pages, so the same code block has to be
+		// translated over and over, which causes a significat slowdown
+#if 0
+		BOOLEAN SectionValid = XepVerifyXbeSection(Section);
+		OutputToHost("%s XBE section %s", SectionValid ? "Valid" : "Invalid", Section->SectionName);
+#endif
 		NtClose(XbeHandle);
 
 		// Increment the head/tail page reference counters
