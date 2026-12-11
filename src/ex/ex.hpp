@@ -22,6 +22,7 @@
 
 #include "zw.hpp"
 #include "ob.hpp"
+#include "keys.hpp"
 
 #define TIME_ZONE_NAME_LENGTH 4
 

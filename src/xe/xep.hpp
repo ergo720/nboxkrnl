@@ -20,8 +20,8 @@
 
 #pragma once
 
-#include "..\types.hpp"
 #include "xbe.hpp"
 
 
 BOOLEAN XepVerifyXbeSignature(PXBE_HEADER XbeHeader);
+VOID XepSetupPerTitleKeys(PXBE_HEADER XbeHeader);

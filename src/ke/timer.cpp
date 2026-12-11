@@ -22,7 +22,8 @@
 #include "ki.hpp"
 #include "rtl.hpp"
 #include "hal.hpp"
-#include "..\kernel.hpp"
+#include "dbg.hpp"
+#include "kernel.hpp"
 #include "assert.h"
 
 

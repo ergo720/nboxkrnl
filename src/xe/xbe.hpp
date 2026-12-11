@@ -20,7 +20,7 @@
 
 #pragma once
 
-#include "..\types.hpp"
+#include "keys.hpp"
 
 #define XBEIMAGE_MEDIA_TYPE_HARD_DISK            0x00000001
 #define XBEIMAGE_MEDIA_TYPE_DVD_X2               0x00000002
@@ -101,16 +101,16 @@ struct XBE_CERTIFICATE {
 	uint32_t  dwTimeDate;                           // 0x0004 - timedate stamp
 	uint32_t  dwTitleId;                            // 0x0008 - title id
 	wchar_t wsTitleName[40];                        // 0x000C - title name (unicode)
-	uint32_t  dwAlternateTitleId[0x10];             // 0x005C - alternate title ids
+	uint32_t  dwAlternateTitleId[ALTERNATE_SIGNATURE_COUNT];             // 0x005C - alternate title ids
 	uint32_t  dwAllowedMedia;                       // 0x009C - allowed media types
 	uint32_t  dwGameRegion;                         // 0x00A0 - game region
 	uint32_t  dwGameRatings;                        // 0x00A4 - game ratings
 	uint32_t  dwDiscNumber;                         // 0x00A8 - disc number
 	uint32_t  dwVersion;                            // 0x00AC - version
-	uint8_t  bzLanKey[16];                          // 0x00B0 - lan key
-	uint8_t  bzSignatureKey[16];                    // 0x00C0 - signature key
+	uint8_t  bzLanKey[XBOX_KEY_LENGTH];             // 0x00B0 - lan key
+	uint8_t  bzSignatureKey[XBOX_KEY_LENGTH];       // 0x00C0 - signature key
 	// NOT ALL XBEs have these fields!
-	uint8_t  bzTitleAlternateSignatureKey[16][16];  // 0x00D0 - alternate signature keys
+	uint8_t  bzTitleAlternateSignatureKey[XBOX_KEY_LENGTH][ALTERNATE_SIGNATURE_COUNT];  // 0x00D0 - alternate signature keys
 	uint32_t  dwOriginalCertificateSize;            // 0x01D0 - Original Certificate Size?
 	uint32_t  dwOnlineService;                      // 0x01D4 - Online Service ID
 	uint32_t  dwSecurityFlags;                      // 0x01D8 - Extra Security Flags

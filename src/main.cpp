@@ -19,7 +19,8 @@
 */
 
 
-#include "ki\ki.hpp"
+#include "ki.hpp"
+#include "keys.hpp"
 
 
 [[noreturn]] __declspec(naked) VOID KernelEntry()

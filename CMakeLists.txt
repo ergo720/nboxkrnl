@@ -90,6 +90,7 @@ file (GLOB HEADERS
  "${NBOXKRNL_ROOT_DIR}/src/io/raw/raw.hpp"
  "${NBOXKRNL_ROOT_DIR}/src/ke/bug_codes.hpp"
  "${NBOXKRNL_ROOT_DIR}/src/ke/ke.hpp"
+ "${NBOXKRNL_ROOT_DIR}/src/ke/keys.hpp"
  "${NBOXKRNL_ROOT_DIR}/src/ki/hw_exp.hpp"
  "${NBOXKRNL_ROOT_DIR}/src/ki/ki.hpp"
  "${NBOXKRNL_ROOT_DIR}/src/ki/seh.hpp"

@@ -28,6 +28,7 @@
 #include "mm.hpp"
 #include "mi.hpp"
 #include "ex.hpp"
+#include "dbg.hpp"
 #include <assert.h>
 
 

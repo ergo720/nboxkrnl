@@ -22,8 +22,6 @@
 
 #include "..\types.hpp"
 
-#define XBOX_KEY_LENGTH 16
-
 #define THREAD_QUANTUM 60 // ms that a thread is allowed to run before being preempted, in multiples of CLOCK_QUANTUM_DECREMENT
 #define CLOCK_QUANTUM_DECREMENT 3 // subtracts 1 ms after every clock interrupt, in multiples of CLOCK_QUANTUM_DECREMENT
 #define WAIT_QUANTUM_DECREMENT 9 // subtracts 3 ms after a wait completes, in multiples of CLOCK_QUANTUM_DECREMENT
@@ -122,7 +120,6 @@
 using KIRQL = UCHAR;
 using PKIRQL = KIRQL *;
 using KPROCESSOR_MODE = CCHAR;
-using XBOX_KEY_DATA = uint8_t[XBOX_KEY_LENGTH];
 
 enum MODE {
 	KernelMode,
@@ -688,13 +685,10 @@ EXPORTNUM(163) DLLEXPORT VOID FASTCALL KiUnlockDispatcherDatabase
 	KIRQL NewIrql
 );
 
-EXPORTNUM(321) DLLEXPORT extern XBOX_KEY_DATA XboxEEPROMKey;
-
 #ifdef __cplusplus
 }
 #endif
 
-extern XBOX_KEY_DATA XboxCERTKey;
 extern ULONG KernelThunkTable[379];
 
 VOID XBOXAPI KiSuspendNop(PKAPC Apc, PKNORMAL_ROUTINE *NormalRoutine, PVOID *NormalContext, PVOID *SystemArgument1, PVOID *SystemArgument2);

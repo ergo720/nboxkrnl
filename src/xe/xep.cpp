@@ -133,3 +133,20 @@ BOOLEAN XepVerifyXbeSignature(PXBE_HEADER XbeHeader)
 	memcpy(XePublicKeyData, XePublicKeyDataRetail, sizeof(XePublicKeyData));
 	return FALSE;
 }
+
+VOID XepSetupPerTitleKeys(PXBE_HEADER XbeHeader)
+{
+	UCHAR Digest[A_SHA_DIGEST_LEN];
+	XBE_CERTIFICATE *Certificate = (XBE_CERTIFICATE *)XbeHeader->dwCertificateAddr;
+
+	XcHMAC(XboxCERTKey, XBOX_KEY_LENGTH, Certificate->bzLanKey, XBOX_KEY_LENGTH, nullptr, 0, Digest);
+	memcpy(XboxLANKey, Digest, XBOX_KEY_LENGTH);
+
+	XcHMAC(XboxCERTKey, XBOX_KEY_LENGTH, Certificate->bzSignatureKey, XBOX_KEY_LENGTH, nullptr, 0, Digest);
+	memcpy(XboxSignatureKey, Digest, XBOX_KEY_LENGTH);
+
+	for (unsigned i = 0; i < ALTERNATE_SIGNATURE_COUNT; ++i) {
+		XcHMAC(XboxCERTKey, XBOX_KEY_LENGTH, Certificate->bzTitleAlternateSignatureKey[i], XBOX_KEY_LENGTH, nullptr, 0, Digest);
+		memcpy(XboxAlternateSignatureKeys[i], Digest, XBOX_KEY_LENGTH);
+	}
+}

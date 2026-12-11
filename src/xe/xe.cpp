@@ -208,7 +208,7 @@ static NTSTATUS XeLoadXbe()
 			GetXbeAddress()->dwInitFlags.bDontSetupHarddisk = 1;
 		}
 
-		// TODO: extract the keys from the certificate and store them in XboxLANKey, XboxSignatureKey and XboxAlternateSignatureKeys
+		XepSetupPerTitleKeys(GetXbeAddress());
 
 		NtClose(XbeHandle);
 
