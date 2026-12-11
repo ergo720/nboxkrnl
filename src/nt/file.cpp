@@ -60,6 +60,7 @@ EXPORTNUM(198) NTSTATUS XBOXAPI NtFlushBuffersFile
 		IsSynchronousIo = FALSE;
 		RIP_API_MSG("Asynchronous IO is not supported");
 	}
+	FileObject->Event.Header.SignalState = 0;
 
 	PDEVICE_OBJECT DeviceObject = FileObject->DeviceObject;
 
@@ -72,7 +73,7 @@ EXPORTNUM(198) NTSTATUS XBOXAPI NtFlushBuffersFile
 	if (IsSynchronousIo) {
 		Irp->UserIosb = IoStatusBlock;
 	}
-	Irp->Flags |= (IRP_SYNCHRONOUS_API | IRP_DEFER_IO_COMPLETION);
+	Irp->Flags |= IRP_SYNCHRONOUS_API;
 
 	PIO_STACK_LOCATION IrpStackPointer = IoGetNextIrpStackLocation(Irp);
 	IrpStackPointer->MajorFunction = IRP_MJ_FLUSH_BUFFERS;
