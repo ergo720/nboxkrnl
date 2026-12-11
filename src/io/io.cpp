@@ -470,6 +470,32 @@ EXPORTNUM(68) VOID XBOXAPI IoDeleteDevice
 	}
 }
 
+EXPORTNUM(69) NTSTATUS XBOXAPI IoDeleteSymbolicLink
+(
+	PSTRING SymbolicLinkName
+)
+{
+	OBJECT_ATTRIBUTES ObjectAttributes;
+	InitializeObjectAttributes(&ObjectAttributes, SymbolicLinkName, OBJ_CASE_INSENSITIVE, nullptr);
+
+	HANDLE LinkHandle;
+	NTSTATUS Status = NtOpenSymbolicLinkObject(&LinkHandle, &ObjectAttributes);
+	if (NT_SUCCESS(Status)) {
+		// IoCreateSymbolicLink creates the link with OBJ_PERMANENT, so remove the flag to detach it from the namespace. Dropping our reference then deletes it
+
+		PVOID Object;
+		Status = ObReferenceObjectByHandle(LinkHandle, nullptr, &Object);
+
+		if (NT_SUCCESS(Status)) {
+			ObMakeTemporaryObject(Object);
+			ObfDereferenceObject(Object);
+			NtClose(LinkHandle);
+		}
+	}
+
+	return Status;
+}
+
 EXPORTNUM(72) VOID XBOXAPI IoFreeIrp
 (
 	PIRP Irp
