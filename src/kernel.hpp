@@ -215,6 +215,7 @@ DLLEXPORT extern const char *NboxkrnlVersion;
 }
 #endif
 
+VOID CDECL OutputToHost(const CHAR *Format, ...);
 IoInfoBlock SubmitIoRequestToHost(ULONG Type, ULONG Handle);
 IoInfoBlock SubmitIoRequestToHost(ULONG Type, LONGLONG Offset, ULONG Size, ULONG Address, ULONG Handle);
 IoInfoBlock SubmitIoRequestToHost(ULONG Type, LONGLONG Offset, ULONG Size, ULONG Address, ULONG Handle, ULONG Timestamp);

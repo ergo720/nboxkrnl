@@ -26,6 +26,7 @@
 #include "hal.hpp"
 #include "..\kernel.hpp"
 #include "..\kernel_version.hpp"
+#include "nanoprintf.h"
 #include <assert.h>
 
 #define XBOX_ACPI_FREQUENCY 3375000 // 3.375 MHz
@@ -308,6 +309,20 @@ IoInfoBlockOc SubmitIoRequestToHost(ULONG Type, LONGLONG InitialSize, ULONG Size
 	RetrieveIoRequestFromHost(&InfoBlock, Packet.Header.Id);
 
 	return InfoBlock;
+}
+
+VOID CDECL OutputToHost(const CHAR *Format, ...)
+{
+	NT_ASSERT(Format);
+
+	// We print at most 512 characters long strings
+	char buff[512];
+	va_list vlist;
+	va_start(vlist, Format);
+	npf_vsnprintf(buff, sizeof(buff), Format, vlist);
+	va_end(vlist);
+
+	outl(DBG_OUTPUT_STR_PORT, reinterpret_cast<ULONG>(buff));
 }
 
 // Source: Cxbx-Reloaded

@@ -23,7 +23,6 @@
 */
 
 #include "rtl.hpp"
-#include "dbg.hpp"
 #include "..\winerror.hpp"
 
 
@@ -79,7 +78,7 @@ EXPORTNUM(301) DLLEXPORT ULONG XBOXAPI RtlNtStatusToDosError
 	}
 
 no_mapping:
-	DbgPrint("No mapping for %08x", Status);
+	OutputToHost("No mapping for %08x", Status);
 
 	return ERROR_MR_MID_NOT_FOUND;
 }

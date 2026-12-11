@@ -61,7 +61,7 @@ EXPORTNUM(264) VOID XBOXAPI RtlAssert
 {
 	// This routine is called from pdclib when an assertion fails in debug builds only
 
-	DbgPrint("\n\n!!! Assertion failed: %s%s !!!\nSource File: %s, line %ld\n\n", Message ? Message : "", FailedAssertion, FileName, LineNumber);
+	OutputToHost("\n\n!!! Assertion failed: %s%s !!!\nSource File: %s, line %ld\n\n", Message ? Message : "", FailedAssertion, FileName, LineNumber);
 
 	// NOTE: this should check for the presence of a guest debugger on the host side (such as lib86dbg) and, if present, communicate that it should hook
 	// the breakpoint exception handler that int3 generates, so that it can take over us and start a debugging session
@@ -736,15 +736,15 @@ EXPORTNUM(352) VOID XBOXAPI RtlRip
 		ApiName = const_cast<PCHAR>("RIP");
 	}
 
-	DbgPrint("%s:%s%s%s%s", ApiName, OpenBracket, Expression, CloseBracket, Message);
+	OutputToHost("%s:%s%s%s%s", ApiName, OpenBracket, Expression, CloseBracket, Message);
 
 	// Capture a stack trace to help debugging this issue
 	PVOID BackTrace[128] = { 0 };
 	ULONG TraceHash;
 	ULONG NumOfFrames = RtlCaptureStackBackTrace(0, 126, BackTrace, &TraceHash);
-	DbgPrint("The kernel terminated execution with RtlRip. A stack trace was created with %u frames captured (Hash = 0x%X)", NumOfFrames, TraceHash);
+	OutputToHost("The kernel terminated execution with RtlRip. A stack trace was created with %u frames captured (Hash = 0x%X)", NumOfFrames, TraceHash);
 	for (unsigned i = 0; (i < 128) && BackTrace[i]; ++i) {
-		DbgPrint("Traced Eip at level %u is 0x%X", i, BackTrace[i]);
+		OutputToHost("Traced Eip at level %u is 0x%X", i, BackTrace[i]);
 	}
 
 	HalpShutdownSystem();

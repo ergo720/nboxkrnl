@@ -28,7 +28,6 @@
 #include "mm.hpp"
 #include "mi.hpp"
 #include "ex.hpp"
-#include "dbg.hpp"
 #include <assert.h>
 
 
@@ -208,7 +207,7 @@ static VOID ExpCheckPoolHeader(PPOOL_HEADER Entry)
 		if (PreviousEntry->BlockSize != Entry->PreviousSize)
 		{
 			/* Otherwise, someone corrupted one of the sizes */
-			DbgPrint("PreviousEntry BlockSize %lu, tag %.4s. Entry PreviousSize %lu, tag %.4s",
+			OutputToHost("PreviousEntry BlockSize %lu, tag %.4s. Entry PreviousSize %lu, tag %.4s",
 				PreviousEntry->BlockSize, (char *)&PreviousEntry->PoolTag,
 				Entry->PreviousSize, (char *)&Entry->PoolTag);
 			KeBugCheckEx(BAD_POOL_HEADER,
@@ -235,13 +234,13 @@ static VOID ExpCheckPoolHeader(PPOOL_HEADER Entry)
 		if (Entry->PreviousSize)
 		{
 			PreviousEntry = POOL_PREV_BLOCK(Entry);
-			DbgPrint("PreviousEntry tag %.4s. Entry tag %.4s",
+			OutputToHost("PreviousEntry tag %.4s. Entry tag %.4s",
 				(char *)&PreviousEntry->PoolTag,
 				(char *)&Entry->PoolTag);
 		}
 		else
 		{
-			DbgPrint("Entry tag %.4s",
+			OutputToHost("Entry tag %.4s",
 				(char *)&Entry->PoolTag);
 		}
 		KeBugCheckEx(BAD_POOL_HEADER,
@@ -272,7 +271,7 @@ static VOID ExpCheckPoolHeader(PPOOL_HEADER Entry)
 		if (NextEntry->PreviousSize != Entry->BlockSize)
 		{
 			/* Otherwise, someone corrupted the field */
-			DbgPrint("Entry BlockSize %lu, tag %.4s. NextEntry PreviousSize %lu, tag %.4s",
+			OutputToHost("Entry BlockSize %lu, tag %.4s. NextEntry PreviousSize %lu, tag %.4s",
 				Entry->BlockSize, (char *)&Entry->PoolTag,
 				NextEntry->PreviousSize, (char *)&NextEntry->PoolTag);
 			KeBugCheckEx(BAD_POOL_HEADER,
@@ -471,7 +470,7 @@ static VOID ExpRemovePoolTracker(ULONG Key, SIZE_T NumberOfBytes)
 		//
 		if (!TableEntry->Key)
 		{
-			DbgPrint("Empty item reached in tracker table. Hash=0x%lx, TableMask=0x%lx, Tag=0x%08lx, NumberOfBytes=%lu",
+			OutputToHost("Empty item reached in tracker table. Hash=0x%lx, TableMask=0x%lx, Tag=0x%08lx, NumberOfBytes=%lu",
 				Hash, TableMask, Key, (ULONG)NumberOfBytes);
 			NT_ASSERT(Hash == TableMask);
 		}
@@ -489,7 +488,7 @@ static VOID ExpRemovePoolTracker(ULONG Key, SIZE_T NumberOfBytes)
 	// some expansion. This path is not yet supported in ReactOS and so we'll
 	// ignore the tag
 	//
-	DbgPrint("Out of pool tag space, ignoring...");
+	OutputToHost("Out of pool tag space, ignoring...");
 }
 
 static VOID ExpInsertPoolTracker(ULONG Key, SIZE_T NumberOfBytes)
@@ -590,7 +589,7 @@ static VOID ExpInsertPoolTracker(ULONG Key, SIZE_T NumberOfBytes)
 	// some expansion. This path is not yet supported in ReactOS and so we'll
 	// ignore the tag
 	//
-	DbgPrint("Out of pool tag space, ignoring...");
+	OutputToHost("Out of pool tag space, ignoring...");
 }
 
 static BOOLEAN ExpReallocateBigPageTable(KIRQL OldIrql, BOOLEAN Shrink)
@@ -630,7 +629,7 @@ static BOOLEAN ExpReallocateBigPageTable(KIRQL OldIrql, BOOLEAN Shrink)
 	{
 		if (!NT_SUCCESS(RtlSIZETMult(2, OldSize, &NewSize)))
 		{
-			DbgPrint("Overflow expanding big page table. Size=%lu", OldSize);
+			OutputToHost("Overflow expanding big page table. Size=%lu", OldSize);
 			PoolUnlock(OldIrql);
 			return FALSE;
 		}
@@ -642,7 +641,7 @@ static BOOLEAN ExpReallocateBigPageTable(KIRQL OldIrql, BOOLEAN Shrink)
 
 	if (!NT_SUCCESS(RtlSIZETMult(sizeof(POOL_TRACKER_BIG_PAGES), NewSize, &NewSizeInBytes)))
 	{
-		DbgPrint("Overflow while calculating big page table size. Size=%lu", OldSize);
+		OutputToHost("Overflow while calculating big page table size. Size=%lu", OldSize);
 		PoolUnlock(OldIrql);
 		return FALSE;
 	}
@@ -650,12 +649,12 @@ static BOOLEAN ExpReallocateBigPageTable(KIRQL OldIrql, BOOLEAN Shrink)
 	NewTable = (PPOOL_TRACKER_BIG_PAGES)MiAllocateSystemMemory(NewSizeInBytes, PAGE_READWRITE, Pool, FALSE);
 	if (NewTable == NULL)
 	{
-		DbgPrint("Could not allocate %lu bytes for new big page table", NewSizeInBytes);
+		OutputToHost("Could not allocate %lu bytes for new big page table", NewSizeInBytes);
 		PoolUnlock(OldIrql);
 		return FALSE;
 	}
 
-	DbgPrint("%s big pool tracker table to %lu entries", Shrink ? "Shrinking" : "Expanding", NewSize);
+	OutputToHost("%s big pool tracker table to %lu entries", Shrink ? "Shrinking" : "Expanding", NewSize);
 
 	/* Initialize the new table */
 	RtlZeroMemory(NewTable, NewSizeInBytes);
@@ -846,7 +845,7 @@ Retry:
 			ExpPoolBigEntriesInUse++;
 			if ((i >= 16) && (ExpPoolBigEntriesInUse > (TableSize * (POOL_BIG_TABLE_USE_RATE - 1) / POOL_BIG_TABLE_USE_RATE)))
 			{
-				DbgPrint("Attempting expansion since we now have %lu entries",
+				OutputToHost("Attempting expansion since we now have %lu entries",
 					ExpPoolBigEntriesInUse);
 				NT_ASSERT(TableSize == PoolBigPageTableSize);
 				ExpReallocateBigPageTable(OldIrql, FALSE);
@@ -880,7 +879,7 @@ Retry:
 		goto Retry;
 	}
 	ExpBigTableExpansionFailed++;
-	DbgPrint("Big pool table expansion failed");
+	OutputToHost("Big pool table expansion failed");
 	return FALSE;
 }
 
@@ -1099,9 +1098,9 @@ BOOLEAN ExInitializePool()
 	//
 	// During development, print this out so we can see what's happening
 	//
-	DbgPrint("EXPOOL: Pool Tracker Table at: 0x%p with 0x%lx bytes",
+	OutputToHost("EXPOOL: Pool Tracker Table at: 0x%p with 0x%lx bytes",
 		PoolTrackTable, PoolTrackTableSize * sizeof(POOL_TRACKER_TABLE));
-	DbgPrint("EXPOOL: Big Pool Tracker Table at: 0x%p with 0x%lx bytes",
+	OutputToHost("EXPOOL: Big Pool Tracker Table at: 0x%p with 0x%lx bytes",
 		PoolBigPageTable, PoolBigPageTableSize * sizeof(POOL_TRACKER_BIG_PAGES));
 
 	//
@@ -1531,7 +1530,7 @@ EXPORTNUM(17) VOID XBOXAPI ExFreePool
 		ULONG Tag = ExpFindAndRemoveTagBigPages(P, &PageCount);
 		if (!Tag)
 		{
-			DbgPrint("We do not know the size of this allocation. This is not yet supported");
+			OutputToHost("We do not know the size of this allocation. This is not yet supported");
 			NT_ASSERT(Tag == ' GIB');
 			PageCount = 1; // We are going to lie! This might screw up accounting?
 		}

@@ -22,7 +22,6 @@
 #include "ki.hpp"
 #include "rtl.hpp"
 #include "hal.hpp"
-#include "dbg.hpp"
 #include "..\kernel.hpp"
 #include "assert.h"
 
@@ -352,7 +351,7 @@ static VOID KiCheckTimerTable (ULARGE_INTEGER CurrentTime)
 			PKTIMER Timer = CONTAINING_RECORD(NextEntry, KTIMER, TimerListEntry);
 			NextEntry = NextEntry->Flink;
 			if (Timer->DueTime.QuadPart <= CurrentTime.QuadPart) {
-				DbgPrint("Found expired timer -> Timer=0x%p, Period=%d, Dpc=0x%p, DueTime=0x%016llX, CurrentTime=0x%016llX",
+				OutputToHost("Found expired timer -> Timer=0x%p, Period=%d, Dpc=0x%p, DueTime=0x%016llX, CurrentTime=0x%016llX",
 					Timer, Timer->Period, Timer->Dpc, Timer->DueTime.QuadPart, CurrentTime.QuadPart);
 				DbgBreakPoint();
 			}

@@ -20,7 +20,6 @@
 
 #include "mi.hpp"
 #include "rtl.hpp"
-#include "dbg.hpp"
 #include <assert.h>
 
 
@@ -652,7 +651,7 @@ ULONG MiFreeSystemMemory(PVOID BaseAddress, ULONG NumberOfBytes)
 
 NTSTATUS XBOXAPI MiPageFaultHandler(ULONG Cr2, ULONG Eip)
 {
-	DbgPrint("Page fault at 0x%X while touching address 0x%X", Eip, Cr2);
+	OutputToHost("Page fault at 0x%X while touching address 0x%X", Eip, Cr2);
 
 	if (KeGetCurrentIrql() >= DISPATCH_LEVEL) {
 		return STATUS_IN_PAGE_ERROR; // cannot handle page fault at or above DISPATCH_LEVEL

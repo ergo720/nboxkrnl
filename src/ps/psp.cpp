@@ -21,14 +21,13 @@
 #include "ps.hpp"
 #include "psp.hpp"
 #include "seh.hpp"
-#include "dbg.hpp"
 #include "mm.hpp"
 #include <assert.h>
 
 
 static ULONG PspUnhandledExceptionFilter(PEXCEPTION_POINTERS ExpPtr)
 {
-	DbgPrint("Unhandled exception at address 0x%X with status 0x%08X\nInfo0: 0x%08X, Info1: 0x%08X, Info2: 0x%08X, Info3: 0x%08X",
+	OutputToHost("Unhandled exception at address 0x%X with status 0x%08X\nInfo0: 0x%08X, Info1: 0x%08X, Info2: 0x%08X, Info3: 0x%08X",
 		(ULONG_PTR)ExpPtr->ExceptionRecord->ExceptionAddress,
 		ExpPtr->ExceptionRecord->ExceptionCode,
 		ExpPtr->ExceptionRecord->ExceptionInformation[0],

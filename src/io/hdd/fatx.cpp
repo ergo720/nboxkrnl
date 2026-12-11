@@ -21,7 +21,6 @@
 #include "hdd.hpp"
 #include "fsc.hpp"
 #include "obp.hpp"
-#include "dbg.hpp"
 #include <string.h>
 #include <assert.h>
 
@@ -256,7 +255,7 @@ static NTSTATUS FatxSetupVolumeExtension(PFAT_VOLUME_EXTENSION VolumeExtension, 
 
 	// If we fail to validate the superblock, we log the error because it probably means that the partition.bin file on the host side is corrupted
 	if (Superblock->Signature != FATX_SIGNATURE) {
-		DbgPrint("Superblock has an invalid signature");
+		OutputToHost("Superblock has an invalid signature");
 		FscUnmapElementPage(Superblock);
 		return STATUS_UNRECOGNIZED_VOLUME;
 	}
@@ -274,7 +273,7 @@ static NTSTATUS FatxSetupVolumeExtension(PFAT_VOLUME_EXTENSION VolumeExtension, 
 		break;
 
 	default:
-		DbgPrint("Superblock has an invalid cluster size (it was %u)", Superblock->ClusterSize);
+		OutputToHost("Superblock has an invalid cluster size (it was %u)", Superblock->ClusterSize);
 		FscUnmapElementPage(Superblock);
 		return STATUS_UNRECOGNIZED_VOLUME;
 	}

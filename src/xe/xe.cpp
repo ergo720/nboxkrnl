@@ -26,7 +26,6 @@
 #include "mi.hpp"
 #include "obp.hpp"
 #include "xep.hpp"
-#include "dbg.hpp"
 #include <string.h>
 
 #define XBE_BASE_ADDRESS 0x10000
@@ -145,7 +144,7 @@ static NTSTATUS XeLoadXbe()
 
 		// Verify the header signature BEFORE we change its fields below
 		BOOLEAN XbeValid = XepVerifyXbeSignature(GetXbeAddress());
-		DbgPrint("%s XBE signature", XbeValid ? "Valid" : "Invalid");
+		OutputToHost("%s XBE signature", XbeValid ? "Valid" : "Invalid");
 
 		// Unscramble XBE entry point and kernel thunk addresses
 		static constexpr ULONG SEGABOOT_EP_XOR = 0x40000000;
