@@ -199,3 +199,12 @@ void XBOXAPI A_SHAFinal(PSHA_CTX Context, PULONG Result)
 
 	A_SHAInit(Context);
 }
+
+void XBOXAPI A_SHACalculate(const unsigned char *Buffer, UINT BufferSize, PULONG Digest)
+{
+	SHA_CTX Context;
+	A_SHAInit(&Context);
+	A_SHAUpdate(&Context, (const unsigned char*)&BufferSize, sizeof(UINT));
+	A_SHAUpdate(&Context, Buffer, BufferSize);
+	A_SHAFinal(&Context, Digest);
+}

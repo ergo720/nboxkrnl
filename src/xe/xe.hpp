@@ -57,6 +57,8 @@ EXPORTNUM(328) DLLEXPORT NTSTATUS XBOXAPI XeUnloadSection
 	PXBE_SECTION Section
 );
 
+EXPORTNUM(355) DLLEXPORT extern UCHAR XePublicKeyData[284];
+
 #ifdef __cplusplus
 }
 #endif

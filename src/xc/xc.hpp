@@ -52,6 +52,7 @@ using PBSAFE_KEY = BSAFE_KEY *;
 void XBOXAPI A_SHAInit(PSHA_CTX Context);
 void XBOXAPI A_SHAUpdate(PSHA_CTX Context, const unsigned char *Buffer, UINT BufferSize);
 void XBOXAPI A_SHAFinal(PSHA_CTX Context, PULONG Result);
+void XBOXAPI A_SHACalculate(const unsigned char *Buffer, UINT BufferSize, PULONG Digest);
 void XBOXAPI rc4_init(RC4_CONTEXT *a4i, const unsigned char *key, unsigned int keyLen);
 void XBOXAPI rc4_crypt(RC4_CONTEXT *a4i, unsigned char *inoutString, unsigned int length);
 unsigned XBOXAPI bsafe_enc_public(const uint8_t *key, const uint8_t *buff_in, uint8_t *buff_out);

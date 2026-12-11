@@ -25,6 +25,8 @@
 #include "nt.hpp"
 #include "mi.hpp"
 #include "obp.hpp"
+#include "xep.hpp"
+#include "dbg.hpp"
 #include <string.h>
 
 #define XBE_BASE_ADDRESS 0x10000
@@ -48,6 +50,7 @@ EXPORTNUM(326) OBJECT_STRING XeImageFileName = { 0, 0, nullptr };
 
 static INITIALIZE_GLOBAL_CRITICAL_SECTION(XepXbeLoaderLock);
 
+EXPORTNUM(355) UCHAR XePublicKeyData[284] = { 0 };
 
 // Source: partially from Cxbx-Reloaded
 static NTSTATUS XeLoadXbe()
@@ -139,6 +142,10 @@ static NTSTATUS XeLoadXbe()
 				return Status;
 			}
 		}
+
+		// Verify the header signature BEFORE we change its fields below
+		BOOLEAN XbeValid = XepVerifyXbeSignature(GetXbeAddress());
+		DbgPrint("%s XBE signature", XbeValid ? "Valid" : "Invalid");
 
 		// Unscramble XBE entry point and kernel thunk addresses
 		static constexpr ULONG SEGABOOT_EP_XOR = 0x40000000;

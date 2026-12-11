@@ -107,6 +107,7 @@ file (GLOB HEADERS
  "${NBOXKRNL_ROOT_DIR}/src/xc/xc.hpp"
  "${NBOXKRNL_ROOT_DIR}/src/xe/xbe.hpp"
  "${NBOXKRNL_ROOT_DIR}/src/xe/xe.hpp"
+ "${NBOXKRNL_ROOT_DIR}/src/xe/xep.hpp"
 
  "${NBOXKRNL_ROOT_DIR}/import/nanombedtls/library/alignment.h"
  "${NBOXKRNL_ROOT_DIR}/import/nanombedtls/library/bignum_core.h"
@@ -226,6 +227,7 @@ file (GLOB SOURCES
  "${NBOXKRNL_ROOT_DIR}/src/xc/crypto_rsa.cpp"
  "${NBOXKRNL_ROOT_DIR}/src/xc/crypto_sha.cpp"
  "${NBOXKRNL_ROOT_DIR}/src/xe/xe.cpp"
+ "${NBOXKRNL_ROOT_DIR}/src/xe/xep.cpp"
 
  "${NBOXKRNL_ROOT_DIR}/import/nanombedtls/library/bignum.c"
  "${NBOXKRNL_ROOT_DIR}/import/nanombedtls/library/bignum_core.c"
