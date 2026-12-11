@@ -404,9 +404,9 @@ ULONG KernelThunkTable[379] =
 	(ULONG)FUNC(&RtlVsprintf),                             // 0x016C (364)
 	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&HalEnableSecureTrayEject),                // 0x016D (365)
 	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&HalWriteSMCScratchRegister),              // 0x016E (366)
-	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&UnknownAPI367),                           // 0x016F (367)
-	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&UnknownAPI368),                           // 0x0170 (368)
-	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&UnknownAPI369),                           // 0x0171 (369)
+	(ULONG)FUNC(nullptr),                                                          // 0x016F (367) "Undefined", this function doesn't exist
+	(ULONG)FUNC(nullptr),                                                          // 0x0170 (368) "Undefined", this function doesn't exist
+	(ULONG)FUNC(nullptr),                                                          // 0x0171 (369) "Undefined", this function doesn't exist
 	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&XProfpControl),                           // 0x0172 (370) PROFILING
 	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&XProfpGetData),                           // 0x0173 (371) PROFILING
 	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&IrtClientInitFast),                       // 0x0174 (372) PROFILING
