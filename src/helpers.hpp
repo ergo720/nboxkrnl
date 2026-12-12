@@ -144,15 +144,4 @@ static inline VOID CDECL atomic_store64(LONGLONG *dst, LONGLONG val)
 
 	restore_int_state(OldEflags);
 }
-
-static inline VOID CDECL atomic_add64(LONGLONG *dst, LONGLONG val)
-{
-	DWORD OldEflags = save_int_state_and_disable();
-
-	LONGLONG temp = *dst;
-	temp += val;
-	*dst = temp;
-
-	restore_int_state(OldEflags);
-}
 // clang-format on

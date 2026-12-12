@@ -120,6 +120,8 @@
 using KIRQL = UCHAR;
 using PKIRQL = KIRQL *;
 using KPROCESSOR_MODE = CCHAR;
+using KSPIN_LOCK = ULONG_PTR;
+using PKSPIN_LOCK = KSPIN_LOCK *;
 
 enum MODE {
 	KernelMode,

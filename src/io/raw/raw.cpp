@@ -306,7 +306,7 @@ static NTSTATUS XBOXAPI RawIrpRead(PDEVICE_OBJECT DeviceObject, PIRP Irp)
 	else if (NT_SUCCESS(Status)) {
 		if (FileObject->Flags & FO_SYNCHRONOUS_IO) {
 			// NOTE: FileObject->CurrentByteOffset.QuadPart must be updated atomically because RawIrpRead acquires a shared lock, which means it can be concurrently updated
-			atomic_add64(&FileObject->CurrentByteOffset.QuadPart, InfoBlock.Info);
+			ExInterlockedAddLargeStatistic(&FileObject->CurrentByteOffset, InfoBlock.Info);
 		}
 	}
 

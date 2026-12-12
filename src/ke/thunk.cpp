@@ -56,9 +56,9 @@ ULONG KernelThunkTable[379] =
 	(ULONG)VARIABLE(&ExEventObjectType),                   // 0x0010 (16)
 	(ULONG)FUNC(&ExFreePool),                              // 0x0011 (17)
 	(ULONG)FUNC(&ExInitializeReadWriteLock),               // 0x0012 (18)
-	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&ExInterlockedAddLargeInteger),            // 0x0013 (19)
-	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&ExInterlockedAddLargeStatistic),          // 0x0014 (20)
-	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&ExInterlockedCompareExchange64),          // 0x0015 (21)
+	(ULONG)FUNC(&ExInterlockedAddLargeInteger),            // 0x0013 (19)
+	(ULONG)FUNC(&ExInterlockedAddLargeStatistic),          // 0x0014 (20)
+	(ULONG)FUNC(&ExInterlockedCompareExchange64),          // 0x0015 (21)
 	(ULONG)VARIABLE(&ExMutantObjectType),                  // 0x0016 (22)
 	(ULONG)FUNC(&ExQueryPoolBlockSize),                    // 0x0017 (23)
 	(ULONG)FUNC(&ExQueryNonVolatileSetting),               // 0x0018 (24)
@@ -404,9 +404,9 @@ ULONG KernelThunkTable[379] =
 	(ULONG)FUNC(&RtlVsprintf),                             // 0x016C (364)
 	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&HalEnableSecureTrayEject),                // 0x016D (365)
 	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&HalWriteSMCScratchRegister),              // 0x016E (366)
-	(ULONG)FUNC(nullptr),                                                          // 0x016F (367) "Undefined", this function doesn't exist
-	(ULONG)FUNC(nullptr),                                                          // 0x0170 (368) "Undefined", this function doesn't exist
-	(ULONG)FUNC(nullptr),                                                          // 0x0171 (369) "Undefined", this function doesn't exist
+	(ULONG)FUNC(nullptr),                                  // 0x016F (367) "Undefined", this function doesn't exist
+	(ULONG)FUNC(nullptr),                                  // 0x0170 (368) "Undefined", this function doesn't exist
+	(ULONG)FUNC(nullptr),                                  // 0x0171 (369) "Undefined", this function doesn't exist
 	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&XProfpControl),                           // 0x0172 (370) PROFILING
 	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&XProfpGetData),                           // 0x0173 (371) PROFILING
 	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&IrtClientInitFast),                       // 0x0174 (372) PROFILING

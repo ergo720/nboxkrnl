@@ -86,6 +86,66 @@ static const EepromInfo *ExpFindEepromInfo(XC_VALUE_INDEX Index)
 	return nullptr;
 }
 
+EXPORTNUM(19) LARGE_INTEGER XBOXAPI ExInterlockedAddLargeInteger
+(
+	PLARGE_INTEGER Addend,
+	LARGE_INTEGER Increment,
+	PKSPIN_LOCK Lock
+)
+{
+	DBG_UNREFERENCED_LOCAL_VARIABLE(Lock);
+
+	DWORD OldEflags = save_int_state_and_disable();
+
+	LARGE_INTEGER OldValue = *Addend;
+	Addend->QuadPart += Increment.QuadPart;
+
+	restore_int_state(OldEflags);
+
+	return OldValue;
+}
+
+EXPORTNUM(20) VOID FASTCALL ExInterlockedAddLargeStatistic
+(
+	PLARGE_INTEGER Addend,
+	ULONG Increment
+)
+{
+	DWORD OldEflags = save_int_state_and_disable();
+
+	Addend->QuadPart += Increment;
+
+	restore_int_state(OldEflags);
+}
+
+EXPORTNUM(21) __declspec(naked) LONGLONG FASTCALL ExInterlockedCompareExchange64
+(
+	PLONGLONG Destination,
+	PLONGLONG Exchange,
+	PLONGLONG Comparand
+)
+{
+	// clang-format off
+	__asm {
+		push ebx
+		push esi
+		push edi
+		mov  esi, ecx
+		mov  edi, edx
+		mov  eax, [esp + 16]
+		mov  ebx, [edi]
+		mov  ecx, [edi+4]
+		mov  edx, [eax+4]
+		mov  eax, [eax]
+		cmpxchg8b qword ptr [esi]
+		pop  edi
+		pop  esi
+		pop  ebx
+		ret 4
+	}
+	// clang-format on
+}
+
 // Source: Cxbx-Reloaded
 EXPORTNUM(24) NTSTATUS XBOXAPI ExQueryNonVolatileSetting
 (
