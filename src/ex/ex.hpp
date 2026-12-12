@@ -154,6 +154,13 @@ struct ERWLOCK {
 };
 using PERWLOCK = ERWLOCK *;
 
+struct XBOX_REFURB_INFO {
+	ULONG Signature;
+	ULONG PowerCycleCount;
+	LARGE_INTEGER FirstSetTime;
+};
+using PXBOX_REFURB_INFO = XBOX_REFURB_INFO *;
+
 static_assert(sizeof(XBOX_EEPROM) == 256);
 
 inline XBOX_EEPROM CachedEeprom;
@@ -231,6 +238,13 @@ EXPORTNUM(24) DLLEXPORT NTSTATUS XBOXAPI ExQueryNonVolatileSetting
 	PVOID Value,
 	SIZE_T ValueLength,
 	PSIZE_T ResultLength
+);
+
+EXPORTNUM(25) DLLEXPORT NTSTATUS ExReadWriteRefurbInfo
+(
+	XBOX_REFURB_INFO *RefurbInfo,
+	ULONG ValueLength,
+	BOOLEAN DoWrite
 );
 
 EXPORTNUM(26) DLLEXPORT VOID XBOXAPI ExRaiseException

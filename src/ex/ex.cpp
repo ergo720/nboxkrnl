@@ -22,7 +22,10 @@
 #include "ex.hpp"
 #include "ke.hpp"
 #include "ob.hpp"
+#include "nt.hpp"
+#include "obp.hpp"
 #include "rtl.hpp"
+#include "hdd/hdd.hpp"
 #include <string.h>
 
 #define XC_END_MARKER (XC_VALUE_INDEX)-1
@@ -195,6 +198,57 @@ EXPORTNUM(24) NTSTATUS XBOXAPI ExQueryNonVolatileSetting
 	}
 	else {
 		Status = STATUS_OBJECT_NAME_NOT_FOUND;
+	}
+
+	return Status;
+}
+
+EXPORTNUM(25) NTSTATUS ExReadWriteRefurbInfo
+(
+	XBOX_REFURB_INFO *RefurbInfo,
+	ULONG ValueLength,
+	BOOLEAN DoWrite
+)
+{
+	if (ValueLength != sizeof(XBOX_REFURB_INFO)) {
+		return STATUS_INVALID_PARAMETER;
+	}
+
+	OBJECT_ATTRIBUTES ObjectAttributes;
+	INITIALIZE_GLOBAL_OBJECT_STRING(Partition0, "\\Device\\Harddisk0\\partition0");
+	InitializeObjectAttributes(&ObjectAttributes, &Partition0, OBJ_CASE_INSENSITIVE, nullptr);
+
+	HANDLE Handle;
+	IO_STATUS_BLOCK IoStatusBlock;
+	NTSTATUS Status = NtOpenFile(&Handle,
+		GENERIC_READ | (DoWrite ? GENERIC_WRITE : 0) | SYNCHRONIZE,
+		&ObjectAttributes,
+		&IoStatusBlock,
+		FILE_SHARE_READ | FILE_SHARE_WRITE,
+		FILE_SYNCHRONOUS_IO_ALERT
+	);
+
+	if (NT_SUCCESS(Status)) {
+		CHAR Buffer[HDD_SECTOR_SIZE];
+		LARGE_INTEGER RefurbOffset{ .QuadPart = HDD_REFURB_OFFSET };
+
+		if (DoWrite) {
+			memset(Buffer, 0, sizeof(Buffer));
+			memcpy(Buffer, RefurbInfo, sizeof(XBOX_REFURB_INFO));
+			Status = NtWriteFile(Handle, nullptr, nullptr, nullptr, &IoStatusBlock, Buffer, HDD_SECTOR_SIZE, &RefurbOffset);
+		}
+		else {
+			Status = NtReadFile(Handle, nullptr, nullptr, nullptr, &IoStatusBlock, Buffer, HDD_SECTOR_SIZE, &RefurbOffset);
+			if (NT_SUCCESS(Status)) {
+				if (PXBOX_REFURB_INFO(Buffer)->Signature != XBOX_REFURB_INFO_SIGNATURE) {
+					memset(RefurbInfo, 0, sizeof(XBOX_REFURB_INFO));
+				}
+				else {
+					memcpy(RefurbInfo, Buffer, sizeof(XBOX_REFURB_INFO));
+				}
+			}
+		}
+		NtClose(Handle);
 	}
 
 	return Status;

@@ -182,6 +182,21 @@ BOOLEAN HddInitDriver()
 		HddPartitionObjectsArray[i] = HddDeviceObject;
 	}
 
+	// TODO: don't update the power cycle count if this is a quick reboot
+	XBOX_REFURB_INFO Buffer;
+	Status = ExReadWriteRefurbInfo(&Buffer, sizeof(Buffer), FALSE);
+	if (NT_SUCCESS(Status)) {
+		if (Buffer.Signature != XBOX_REFURB_INFO_SIGNATURE) {
+			Buffer.Signature = XBOX_REFURB_INFO_SIGNATURE;
+			Buffer.PowerCycleCount = 1;
+			KeQuerySystemTime(&Buffer.FirstSetTime);
+		}
+		else {
+			Buffer.PowerCycleCount++;
+		}
+		ExReadWriteRefurbInfo(&Buffer, sizeof(Buffer), TRUE);
+	}
+
 	return TRUE;
 }
 
