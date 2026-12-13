@@ -50,14 +50,6 @@ EXPORTNUM(71) OBJECT_TYPE IoFileObjectType = {
 
 BOOLEAN IoInitSystem()
 {
-	for (unsigned i = 0; i < 8; ++i) {
-		if (!NT_SUCCESS(HalpReadSMBusBlock(EEPROM_READ_ADDR, 32 * i, 32, (PBYTE)&CachedEeprom + i * 32))) {
-			return FALSE;
-		}
-	}
-
-	XboxFactoryGameRegion = CachedEeprom.EncryptedSettings.GameRegion;
-
 	if (!HddInitDriver()) {
 		return FALSE;
 	}

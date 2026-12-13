@@ -30,6 +30,7 @@
 
 #define XBE_BASE_ADDRESS 0x10000
 #define GetXbeAddress() ((XBE_HEADER *)XBE_BASE_ADDRESS)
+#define GetXbeCertificate() ((XBE_CERTIFICATE *)GetXbeAddress()->dwCertificateAddr)
 
 // XOR keys for Chihiro/Devkit/Retail XBEs
 #define XOR_EP_RETAIL 0xA8FC57AB
@@ -209,6 +210,11 @@ static NTSTATUS XeLoadXbe()
 		}
 
 		XepSetupPerTitleKeys(GetXbeAddress());
+
+		// The original kernel zeros out the eeprom key when running any non-manufacturing XBE
+		if ((GetXbeCertificate()->dwGameRegion & XC_GAME_REGION_MANUFACTURING) == 0) {
+			memset(XboxEEPROMKey, 0, XBOX_KEY_LENGTH);
+		}
 
 		NtClose(XbeHandle);
 

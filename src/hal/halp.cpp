@@ -20,6 +20,7 @@
 
 #include "hal.hpp"
 #include "halp.hpp"
+#include "eeprom.hpp"
 #include <assert.h>
 #include <string.h>
 
@@ -67,12 +68,38 @@ VOID HalpInitACPI()
 	outw(LPCBRIDGE_IO_REGISTER_BASE + ACPI_GLOBAL_SMI_CONTROL, inw(LPCBRIDGE_IO_REGISTER_BASE + ACPI_GLOBAL_SMI_CONTROL) | GPE0_SMI_ENABLE);
 }
 
-VOID HalpInitSMCstate()
+BOOLEAN HalpInitSMCstate()
 {
+	// Ready to receive interrupts from the SMC
+	if (!NT_SUCCESS(HalWriteSMBusValue(SMC_WRITE_ADDR, SMC_COMMAND_INTERRUPT_ENABLE, FALSE, 1))) {
+		return FALSE;
+	}
+
+	// Read EEPROM
+	for (unsigned i = 0; i < 8; ++i) {
+		if (!NT_SUCCESS(HalpReadSMBusBlock(EEPROM_READ_ADDR, 32 * i, 32, (PBYTE)&CachedEeprom + i * 32))) {
+			return FALSE;
+		}
+	}
+
+	// Decrypt the encrypted portion of the EEPROM and initialize HDD key and game region variables
+	if (ExpDecryptEeprom(false) == false) { // TODO: make configurable
+		return FALSE;
+	}
+
+	// Set video mode
 	ULONG BootVideoMode;
 	if (NT_SUCCESS(HalReadSMBusValue(SMC_READ_ADDR, SMC_COMMAND_VIDEO_MODE, FALSE, &BootVideoMode))) {
 		HalBootSMCVideoMode = BootVideoMode;
 	}
+
+	// Set tray state
+	ULONG Dummy;
+	if (!NT_SUCCESS(HalReadSMCTrayState(&Dummy, nullptr))) {
+		return FALSE;
+	}
+
+	return TRUE;
 }
 
 static BOOL HalpIsCmosUpdatingTime()

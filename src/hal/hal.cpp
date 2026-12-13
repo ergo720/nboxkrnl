@@ -58,8 +58,6 @@ BOOLEAN HalInitSystem()
 	KiIdt[IDT_INT_VECTOR_BASE + 11] = BUILD_IDT_ENTRY(HalpSmbusIsr);
 	HalEnableSystemInterrupt(11, LevelSensitive);
 
-	HalpInitSMCstate();
-
 	// Connect the SCI interrupt
 	KeInitializeDpc(&HalpSciDpcObject, HalpSciDpcRoutine, nullptr);
 	KiIdt[IDT_INT_VECTOR_BASE + 12] = BUILD_IDT_ENTRY(HalpSciIsr);
@@ -67,13 +65,7 @@ BOOLEAN HalInitSystem()
 
 	HalpInitACPI();
 
-	ULONG Dummy;
-	if (!NT_SUCCESS(HalReadSMCTrayState(&Dummy, nullptr))) {
-		return FALSE;
-	}
-
-	// Ready to receive interrupts from the SMC
-	if (!NT_SUCCESS(HalWriteSMBusValue(SMC_WRITE_ADDR, SMC_COMMAND_INTERRUPT_ENABLE, FALSE, 1))) {
+	if (HalpInitSMCstate() == FALSE) {
 		return FALSE;
 	}
 

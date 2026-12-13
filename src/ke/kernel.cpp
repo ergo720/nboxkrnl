@@ -58,6 +58,8 @@ EXPORTNUM(322) XBOX_HARDWARE_INFO XboxHardwareInfo =
 	0      // unknown
 };
 
+EXPORTNUM(323) XBOX_KEY_DATA XboxHDKey;
+
 EXPORTNUM(324) XBOX_KRNL_VERSION XboxKrnlVersion =
 {
 	1,
