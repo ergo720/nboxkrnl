@@ -208,6 +208,7 @@ unsigned XBOXAPI legacy_verify_sha1(const unsigned char *sig_le, const uint8_t *
 	unsigned char cmphash[A_SHA_DIGEST_LEN];
 	const PBSAFE_KEY key1 = (const PBSAFE_KEY)key;
 	size_t keylen = (key1->bitlen + 7) / 8;
+	unsigned ok = 0;
 
 	buff = (uint8_t *)ExAllocatePoolWithTag(keylen, 'sckP');
 	if (buff == nullptr) {
@@ -215,8 +216,7 @@ unsigned XBOXAPI legacy_verify_sha1(const unsigned char *sig_le, const uint8_t *
 	}
 
 	if (bsafe_enc_public(key, sig_le, buff) == 0) {
-		ExFreePool(buff);
-		return 0;
+		goto done;
 	}
 
 	// Convert Hash to "Big-Endian Format"
@@ -226,7 +226,7 @@ unsigned XBOXAPI legacy_verify_sha1(const unsigned char *sig_le, const uint8_t *
 
 	// Compare if the Hash Results (first 20 Bytes) are the same
 	if (memcmp(buff, cmphash, 20) != 0) {
-		return 0;
+		goto done;
 	}
 
 	unsigned char *pkcspad;
@@ -242,25 +242,27 @@ unsigned XBOXAPI legacy_verify_sha1(const unsigned char *sig_le, const uint8_t *
 
 	// Padding checking, xbox does exactly the same 
 	if (buff[zero_position] != 0x00) {
-		return 0;
+		goto done;
 	}
 
 	if (buff[key1->datalen] != 0x00) {
-		return 0;
+		goto done;
 	}
 
 	if (buff[key1->datalen - 1] != 0x01) {
-		return 0;
+		goto done;
 	}
 
 	for (unsigned int i = zero_position + 1; i < (key1->datalen - 1); ++i) {
 		if (buff[i] != 0xFF) {
-			return 0;
+			goto done;
 		}
 	}
+	ok = 1;
 
+done:
 	ExFreePool(buff);
-	return 1;
+	return ok;
 }
 
 unsigned XBOXAPI exp_mod(uint8_t *pA, uint8_t *pB, uint8_t *pC, uint8_t *pD, size_t N)
