@@ -166,6 +166,16 @@ struct XBOX_REFURB_INFO {
 };
 using PXBOX_REFURB_INFO = XBOX_REFURB_INFO *;
 
+struct ETIMER {
+	KTIMER KeTimer;
+	KAPC TimerApc;
+	KDPC TimerDpc;
+	LIST_ENTRY ActiveTimerListEntry;
+	LONG Period;
+	BOOLEAN ApcAssociated;
+};
+using PETIMER = ETIMER *;
+
 static_assert(sizeof(XBOX_EEPROM) == 256);
 
 inline XBOX_EEPROM CachedEeprom;
@@ -275,6 +285,10 @@ EXPORTNUM(29) DLLEXPORT NTSTATUS XBOXAPI ExSaveNonVolatileSetting
 	SIZE_T ValueLength
 );
 
+EXPORTNUM(30) DLLEXPORT extern OBJECT_TYPE ExSemaphoreObjectType;
+
+EXPORTNUM(31) DLLEXPORT extern OBJECT_TYPE ExTimerObjectType;
+
 EXPORTNUM(51) DLLEXPORT LONG FASTCALL InterlockedCompareExchange
 (
 	volatile PLONG Destination,
@@ -311,6 +325,7 @@ EXPORTNUM(55) DLLEXPORT LONG FASTCALL InterlockedExchangeAdd
 
 BOOLEAN ExInitializePool();
 VOID XBOXAPI ExpDeleteMutant(PVOID Object);
+VOID XBOXAPI ExpDeleteTimer(PVOID Object);
 PVOID XBOXAPI InterlockedCompareExchangePointer(PVOID volatile *Destination, PVOID Exchange, PVOID Comparand);
 
 #define InterlockedExchangeAddSizeT(a, b) InterlockedExchangeAdd((LONG *)a, b)

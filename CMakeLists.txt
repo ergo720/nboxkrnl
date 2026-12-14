@@ -170,6 +170,8 @@ file (GLOB SOURCES
  "${NBOXKRNL_ROOT_DIR}/src/ex/mutant.cpp"
  "${NBOXKRNL_ROOT_DIR}/src/ex/pool.cpp"
  "${NBOXKRNL_ROOT_DIR}/src/ex/rwlock.cpp"
+ "${NBOXKRNL_ROOT_DIR}/src/ex/semaphore.cpp"
+ "${NBOXKRNL_ROOT_DIR}/src/ex/timer.cpp"
  "${NBOXKRNL_ROOT_DIR}/src/hal/interrupt.cpp"
  "${NBOXKRNL_ROOT_DIR}/src/hal/hal.cpp"
  "${NBOXKRNL_ROOT_DIR}/src/hal/halp.cpp"

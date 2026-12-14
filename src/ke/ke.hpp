@@ -488,6 +488,11 @@ extern "C" {
 	ULONG_PTR BugCheckParameter4
 );
 
+EXPORTNUM(97) DLLEXPORT BOOLEAN XBOXAPI KeCancelTimer
+(
+	PKTIMER Timer
+);
+
 EXPORTNUM(98) DLLEXPORT BOOLEAN XBOXAPI KeConnectInterrupt
 (
 	PKINTERRUPT  InterruptObject

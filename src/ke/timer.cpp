@@ -270,6 +270,23 @@ ProcessDpcs:
 	}
 }
 
+EXPORTNUM(97) BOOLEAN XBOXAPI KeCancelTimer
+(
+	PKTIMER Timer
+)
+{
+	KIRQL OldIrql = KeRaiseIrqlToDpcLevel();
+
+	UCHAR Inserted = Timer->Header.Inserted;
+	if (Inserted) {
+		KiRemoveTimer(Timer);
+	}
+
+	KiUnlockDispatcherDatabase(OldIrql);
+
+	return Inserted;
+}
+
 // Source: Cxbx-Reloaded
 EXPORTNUM(113) VOID XBOXAPI KeInitializeTimerEx
 (
