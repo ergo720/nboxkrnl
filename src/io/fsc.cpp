@@ -361,6 +361,12 @@ EXPORTNUM(35) ULONG XBOXAPI FscGetCacheSize()
 	return FscCurrNumberOfCachePages;
 }
 
+EXPORTNUM(36) VOID XBOXAPI FscInvalidateIdleBlocks()
+{
+	// We only use Fsc in FatxSetupVolumeExtension to cache the FATX superblock and the FAT table, and immediately unmap them before returning.
+	// As we never cache any files, we can safely ignore this function
+}
+
 EXPORTNUM(37) NTSTATUS XBOXAPI FscSetCacheSize
 (
 	ULONG NumberOfCachePages

@@ -73,7 +73,7 @@ ULONG KernelThunkTable[379] =
 	(ULONG)FUNC(&ExfInterlockedInsertTailList),            // 0x0021 (33)
 	(ULONG)FUNC(&ExfInterlockedRemoveHeadList),            // 0x0022 (34)
 	(ULONG)FUNC(&FscGetCacheSize),                         // 0x0023 (35)
-	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&FscInvalidateIdleBlocks),                 // 0x0024 (36)
+	(ULONG)FUNC(&FscInvalidateIdleBlocks),                 // 0x0024 (36)
 	(ULONG)FUNC(&FscSetCacheSize),                         // 0x0025 (37)
 	(ULONG)FUNC(&HalClearSoftwareInterrupt),               // 0x0026 (38)
 	(ULONG)FUNC(nullptr), //(ULONG)FUNC(&HalDisableSystemInterrupt),               // 0x0027 (39)
