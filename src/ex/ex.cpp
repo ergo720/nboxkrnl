@@ -150,7 +150,7 @@ EXPORTNUM(24) NTSTATUS XBOXAPI ExQueryNonVolatileSetting
 	return Status;
 }
 
-EXPORTNUM(25) NTSTATUS ExReadWriteRefurbInfo
+EXPORTNUM(25) NTSTATUS XBOXAPI ExReadWriteRefurbInfo
 (
 	XBOX_REFURB_INFO *RefurbInfo,
 	ULONG ValueLength,
