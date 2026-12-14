@@ -252,6 +252,55 @@ EXPORTNUM(29) NTSTATUS XBOXAPI ExSaveNonVolatileSetting
 	return Status;
 }
 
+EXPORTNUM(32) PLIST_ENTRY FASTCALL ExfInterlockedInsertHeadList
+(
+	PLIST_ENTRY ListHead,
+	PLIST_ENTRY ListEntry
+)
+{
+	DWORD OldEflags = save_int_state_and_disable();
+
+	PLIST_ENTRY FirstEntry = ListHead->Flink;
+	InsertHeadList(ListHead, ListEntry);
+
+	restore_int_state(OldEflags);
+
+	return FirstEntry == ListHead ? nullptr : FirstEntry;
+}
+
+EXPORTNUM(33) PLIST_ENTRY FASTCALL ExfInterlockedInsertTailList
+(
+	PLIST_ENTRY ListHead,
+	PLIST_ENTRY ListEntry
+)
+{
+	DWORD OldEflags = save_int_state_and_disable();
+
+	PLIST_ENTRY LastEntry = ListHead->Blink;
+	InsertTailList(ListHead, ListEntry);
+
+	restore_int_state(OldEflags);
+
+	return LastEntry == ListHead ? nullptr : LastEntry;
+}
+
+EXPORTNUM(34) PLIST_ENTRY FASTCALL ExfInterlockedRemoveHeadList
+(
+	PLIST_ENTRY ListHead
+)
+{
+	DWORD OldEflags = save_int_state_and_disable();
+
+	PLIST_ENTRY RemovedEntry = nullptr;
+	if (IsListEmpty(ListHead) == FALSE) {
+		RemovedEntry = RemoveHeadList(ListHead);
+	}
+
+	restore_int_state(OldEflags);
+
+	return RemovedEntry;
+}
+
 EXPORTNUM(51) LONG FASTCALL InterlockedCompareExchange
 (
 	volatile PLONG Destination,

@@ -289,6 +289,23 @@ EXPORTNUM(30) DLLEXPORT extern OBJECT_TYPE ExSemaphoreObjectType;
 
 EXPORTNUM(31) DLLEXPORT extern OBJECT_TYPE ExTimerObjectType;
 
+EXPORTNUM(32) DLLEXPORT PLIST_ENTRY FASTCALL ExfInterlockedInsertHeadList
+(
+	PLIST_ENTRY ListHead,
+	PLIST_ENTRY ListEntry
+);
+
+EXPORTNUM(33) DLLEXPORT PLIST_ENTRY FASTCALL ExfInterlockedInsertTailList
+(
+	PLIST_ENTRY ListHead,
+	PLIST_ENTRY ListEntry
+);
+
+EXPORTNUM(34) DLLEXPORT PLIST_ENTRY FASTCALL ExfInterlockedRemoveHeadList
+(
+	PLIST_ENTRY ListHead
+);
+
 EXPORTNUM(51) DLLEXPORT LONG FASTCALL InterlockedCompareExchange
 (
 	volatile PLONG Destination,
