@@ -27,6 +27,11 @@
 static LIST_ENTRY ShutdownRoutineList = { &ShutdownRoutineList , &ShutdownRoutineList };
 
 EXPORTNUM(40) ULONG HalDiskCachePartitionCount = 3;
+
+EXPORTNUM(41) PANSI_STRING HalDiskModelNumber = nullptr;
+
+EXPORTNUM(42) PANSI_STRING HalDiskSerialNumber = nullptr;
+
 EXPORTNUM(356) ULONG HalBootSMCVideoMode = SMC_VIDEO_MODE_NONE;
 
 BOOLEAN HalInitSystem()

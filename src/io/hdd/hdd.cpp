@@ -23,6 +23,7 @@
 #include "ex.hpp"
 #include "nt.hpp"
 #include "rtl.hpp"
+#include "hal.hpp"
 #include <assert.h>
 #include <string.h>
 
@@ -98,6 +99,20 @@ static DRIVER_OBJECT HddDriverObject = {
 
 static PDEVICE_OBJECT HddPartitionObjectsArray[XBOX_MAX_NUM_OF_PARTITIONS];
 INITIALIZE_GLOBAL_OBJECT_STRING(HddPartitionString, "Partition");
+
+// These buffers have the same size as the SerialNumber and ModelNumber fields in the data structure returned by an ATA identify device command
+static CHAR HddDiskModelNumberBuffer[40] = "ST310211A"; // Seagate 10 Gb HDD, dumped from xbox 1.0
+static OBJECT_STRING HddDiskModelNumber = {
+	sizeof("ST310211A") - sizeof(CHAR),
+	sizeof(HddDiskModelNumberBuffer),
+	HddDiskModelNumberBuffer
+};
+static CHAR HddDiskSerialNumberBuffer[20] = "4VS0XQ7M"; // arbitrary alphanumeric serial
+static OBJECT_STRING HddDiskSerialNumber = {
+	sizeof("4VS0XQ7M") - sizeof(CHAR),
+	sizeof(HddDiskSerialNumberBuffer),
+	HddDiskSerialNumberBuffer
+};
 
 
 BOOLEAN HddInitDriver()
@@ -181,6 +196,9 @@ BOOLEAN HddInitDriver()
 
 		HddPartitionObjectsArray[i] = HddDeviceObject;
 	}
+
+	HalDiskModelNumber = &HddDiskModelNumber;
+	HalDiskSerialNumber = &HddDiskSerialNumber;
 
 	// TODO: don't update the power cycle count if this is a quick reboot
 	XBOX_REFURB_INFO Buffer;

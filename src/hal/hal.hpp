@@ -54,6 +54,10 @@ EXPORTNUM(39) DLLEXPORT VOID XBOXAPI HalDisableSystemInterrupt
 
 EXPORTNUM(40) DLLEXPORT extern ULONG HalDiskCachePartitionCount;
 
+EXPORTNUM(41) DLLEXPORT extern PANSI_STRING HalDiskModelNumber;
+
+EXPORTNUM(42) DLLEXPORT extern PANSI_STRING HalDiskSerialNumber;
+
 EXPORTNUM(43) DLLEXPORT VOID XBOXAPI HalEnableSystemInterrupt
 (
 	ULONG BusInterruptLevel,

@@ -78,8 +78,8 @@ ULONG KernelThunkTable[379] =
 	(ULONG)FUNC(&HalClearSoftwareInterrupt),               // 0x0026 (38)
 	(ULONG)FUNC(&HalDisableSystemInterrupt),               // 0x0027 (39)
 	(ULONG)VARIABLE(&HalDiskCachePartitionCount),          // 0x0028 (40)  A.k.a. "IdexDiskPartitionPrefixBuffer"
-	(ULONG)FUNC(nullptr), //(ULONG)VARIABLE(&HalDiskModelNumber),                  // 0x0029 (41)
-	(ULONG)FUNC(nullptr), //(ULONG)VARIABLE(&HalDiskSerialNumber),                 // 0x002A (42)
+	(ULONG)VARIABLE(&HalDiskModelNumber),                  // 0x0029 (41)
+	(ULONG)VARIABLE(&HalDiskSerialNumber),                 // 0x002A (42)
 	(ULONG)FUNC(&HalEnableSystemInterrupt),                // 0x002B (43)
 	(ULONG)FUNC(&HalGetInterruptVector),                   // 0x002C (44)
 	(ULONG)FUNC(&HalReadSMBusValue),                       // 0x002D (45)
