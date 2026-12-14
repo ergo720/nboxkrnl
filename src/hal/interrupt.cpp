@@ -768,6 +768,23 @@ EXPORTNUM(38) VOID FASTCALL HalClearSoftwareInterrupt(KIRQL Irql)
 	HalpPendingInt &= ~(1 << Irql);
 }
 
+EXPORTNUM(39) VOID XBOXAPI HalDisableSystemInterrupt
+(
+	ULONG BusInterruptLevel
+)
+{
+	disable();
+
+	HalpIntDisabled |= (1 << BusInterruptLevel);
+	WORD PicImr = ((WORD)(inb(PIC_SLAVE_DATA)) << 8);
+	PicImr |= inb(PIC_MASTER_DATA);
+	PicImr |= (1 << BusInterruptLevel);
+	outb(PIC_MASTER_DATA, (BYTE)PicImr);
+	outb(PIC_SLAVE_DATA, (BYTE)(PicImr >> 8));
+
+	enable();
+}
+
 EXPORTNUM(43) VOID XBOXAPI HalEnableSystemInterrupt
 (
 	ULONG BusInterruptLevel,
