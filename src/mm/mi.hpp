@@ -55,6 +55,11 @@
 #define PFN_NUM_LISTS (1 << PFN_LIST_SHIFT)
 #define PFN_LIST_MASK (PFN_NUM_LISTS - 1)
 
+// The lock count added to/subtracted from the LockCount field of busy PFNs. It must be an increment of two
+// as the first bit aliases with the Present bit of PTE
+#define LOCK_COUNT_UNIT 2
+#define LOCK_COUNT_MAX 0xFFFE
+
 using PFN = ULONG;
 using PFN_COUNT = ULONG;
 using PFN_NUMBER = ULONG;

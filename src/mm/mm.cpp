@@ -413,7 +413,33 @@ EXPORTNUM(175) VOID XBOXAPI MmLockUnlockBufferPages
 	BOOLEAN UnlockPages
 )
 {
-	// Because MmAllocateContiguousMemoryEx never relocates any pages right now, we can safely ignore this function at the moment
+	KIRQL OldIrql = MiLock();
+
+	if (!IS_PHYSICAL_ADDRESS(BaseAddress) && // always excluded by MmAllocateContiguousMemoryEx
+		((GetPdeAddress(BaseAddress)->Hw & PTE_PAGE_LARGE_MASK) == 0)) { // WC or UC memory
+
+		PMMPTE Pte = GetPteAddress(BaseAddress);
+		PMMPTE PteEnd = GetPteAddress((PCHAR)BaseAddress + NumberOfBytes - 1);
+
+		while (Pte <= PteEnd) {
+			PFN_NUMBER Pfn = GetPfnFromContiguous(Pte->Hw);
+
+			if (Pfn <= MiHighestPage) {
+				PXBOX_PFN Pf = GetPfnElement(Pfn);
+				if (UnlockPages) {
+					NT_ASSERT(Pf->Busy.LockCount != 0);
+					Pf->Busy.LockCount -= LOCK_COUNT_UNIT;
+				}
+				else {
+					NT_ASSERT(Pf->Busy.LockCount != LOCK_COUNT_MAX);
+					Pf->Busy.LockCount += LOCK_COUNT_UNIT;
+				}
+			}
+			++Pte;
+		}
+	}
+
+	MiUnlock(OldIrql);
 }
 
 EXPORTNUM(176) VOID XBOXAPI MmLockUnlockPhysicalPage
@@ -422,7 +448,25 @@ EXPORTNUM(176) VOID XBOXAPI MmLockUnlockPhysicalPage
 	BOOLEAN UnlockPage
 )
 {
-	// Because MmAllocateContiguousMemoryEx never relocates any pages right now, we can safely ignore this function at the moment
+	KIRQL OldIrql = MiLock();
+
+	PFN_NUMBER Pfn = PhysicalAddress >> PAGE_SHIFT;
+
+	if (((GetPfnElement(Pfn)->Pte.Hw & PTE_VALID_MASK) == 0) && // always excluded by MmAllocateContiguousMemoryEx
+		(Pfn <= MiHighestPage)) { // mapped by MmMapIoSpace
+
+		PXBOX_PFN Pf = GetPfnElement(Pfn);
+		if (UnlockPage) {
+			NT_ASSERT(Pf->Busy.LockCount != 0);
+			Pf->Busy.LockCount -= LOCK_COUNT_UNIT;
+		}
+		else {
+			NT_ASSERT(Pf->Busy.LockCount != LOCK_COUNT_MAX);
+			Pf->Busy.LockCount += LOCK_COUNT_UNIT;
+		}
+	}
+
+	MiUnlock(OldIrql);
 }
 
 EXPORTNUM(177) PVOID XBOXAPI MmMapIoSpace
