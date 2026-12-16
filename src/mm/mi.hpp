@@ -49,7 +49,7 @@
 #define PTE_LIST_END (ULONG)0x3FFFFFFF
 
 // Indicates that the pfn entry is not linked to other entries
-#define PFN_LIST_END (USHORT)0x7FFF
+#define PFN_LIST_END (USHORT)0xFFFE
 // Define how many free lists a pfn region has
 #define PFN_LIST_SHIFT 2
 #define PFN_NUM_LISTS (1 << PFN_LIST_SHIFT)
@@ -81,10 +81,10 @@ using PPTEREGION = PTEREGION *;
 
 // This represents a free pfn entry, possibly linked to other free entries
 /*
-15th bit: must be clear or else the Busy member of the pfn will be set for a free entry
-14th bit: if zero, then it's a valid link, otherwise it's the list end marker
-low bits: encoded pfn index number to the next free pfn entry
-00/1NN NNNN NNNN NNNN
+0th bit: must be clear or else the Busy and Present members of the PFN/PTE will be set for a free entry
+1st bit: if zero, then it's a valid link, otherwise it's the list end marker
+high bits: encoded pfn index number to the next free pfn entry
+NNNN NNNN NNNN NN0/10
 */
 struct PFNFREE {
 	USHORT Flink;
@@ -94,24 +94,25 @@ struct PFNFREE {
 // PFN entry used by the memory manager
 union XBOX_PFN {
 	PFNFREE Free;              // Used when pfn is free
+	MMPTE Pte;                 // Used for allocations in the contiguous region
 	struct {
-		ULONG LockCount : 16;  // Set to prevent page relocation
+		ULONG LockCount : 16;  // Set to prevent page relocation (lowest bit must be ignored as it aliases with the Present bit of Pte)
+		ULONG Busy : 1;        // If set, PFN is in use
 		ULONG PteIndex : 10;   // Offset in the PT that maps the pte
 		ULONG Unused : 1;
 		ULONG BusyType : 4;    // What the page is used for
-		ULONG Busy : 1;        // If set, PFN is in use
 	} Busy;
 	struct {
-		ULONG LockCount : 16;  // Set to prevent page relocation
+		ULONG LockCount : 16;  // Set to prevent page relocation (lowest bit must be ignored as it aliases with the Present bit of Pte)
+		ULONG Busy : 1;        // If set, PFN is in use
 		ULONG PtesUsed : 11;   // Number of used ptes in the pt pointed by the pde
 		ULONG BusyType : 4;    // What the page is used for (must be VirtualPageTableType or SystemPageTableType)
-		ULONG Busy : 1;        // If set, PFN is in use
 	} PtPageFrame;
 	struct {
-		ULONG LockCount : 16;  // Set to prevent page relocation
+		ULONG LockCount : 16;  // Set to prevent page relocation (lowest bit must be ignored as it aliases with the Present bit of Pte)
+		ULONG Busy : 1;        // If set, PFN is in use
 		ULONG Index : 11;      // Index used to find the cache element inside FscCacheElementArray
 		ULONG BusyType : 4;    // What the page is used for
-		ULONG Busy : 1;        // If set, PFN is in use
 	} FscCache;
 };
 using PXBOX_PFN = XBOX_PFN *;
@@ -156,8 +157,8 @@ enum PageType {
 #define GetPfnFromContiguous(Addr) ((ULONG)ConvertContiguousToPhysical(Addr) >> PAGE_SHIFT)
 #define GetPfnElement(Pfn) (&((PXBOX_PFN)MiPfnAddress)[Pfn])
 #define GetPfnOfPt(Pte) (GetPfnElement(GetPfnFromContiguous(GetPteAddress(Pte)->Hw & ~PAGE_MASK)))
-#define EncodeFreePfn(PfnIdx) ((USHORT)((USHORT)(PfnIdx) >> (USHORT)PFN_LIST_SHIFT))
-#define DecodeFreePfn(PfnIdx, Idx) ((USHORT)(((USHORT)(PfnIdx) << (USHORT)PFN_LIST_SHIFT) + (USHORT)Idx))
+#define EncodeFreePfn(Pfn) ((USHORT)((USHORT)(Pfn) & (USHORT)~PFN_LIST_MASK))
+#define DecodeFreePfn(EncPfn, Idx) ((USHORT)(((USHORT)(EncPfn) & (USHORT)~PFN_LIST_MASK) + (USHORT)Idx))
 #define GetPfnListIdx(Pfn) ((Pfn) & PFN_LIST_MASK)
 
 // Macros to ensure thread safety
@@ -205,6 +206,7 @@ inline ULONG MiDevkitUpperHalfShift = 0;
 #define VadLock() RtlEnterCriticalSectionAndRegion(&MiVadLock)
 #define VadUnlock() RtlLeaveCriticalSectionAndRegion(&MiVadLock)
 
+VOID MiInitPFN(ULONG PagesNeededForKernel);
 VOID MiFlushEntireTlb();
 VOID MiFlushTlbForPage(PVOID Addr);
 VOID MiInsertPageInFreeList(PFN_NUMBER Pfn);

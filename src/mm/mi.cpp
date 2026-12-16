@@ -41,6 +41,142 @@ VOID MiFlushTlbForPage(PVOID Addr)
 }
 // clang-format on
 
+VOID MiInitPFN(ULONG PagesNeededForKernel)
+{
+	ULONG TempPte;
+	XBOX_PFN TempPfn;
+	ULONG TempAddr;
+
+	// Mark all the entries in the PFN database as free
+	PFN DatabasePfn, DatabasePfnEnd, DatabasePfnSize;
+	{
+		if (MiHighestPage == MB256_HIGHEST_PHYSICAL_PAGE) {
+			DatabasePfn = ((ULONG_PTR)MiPfnAddress - PHYSICAL_MAP_BASE) >> PAGE_SHIFT;
+			DatabasePfnEnd = (((ULONG_PTR)MiPfnAddress - PHYSICAL_MAP_BASE) >> PAGE_SHIFT) + 64 - 1;
+		}
+		else if (MiLayoutRetail) {
+			DatabasePfn = XBOX_PFN_DATABASE_PHYSICAL_PAGE;
+			DatabasePfnEnd = XBOX_PFN_DATABASE_PHYSICAL_PAGE + 16 - 1;
+		}
+		else if (MiLayoutDevkit) {
+			DatabasePfn = XBOX_PFN_DATABASE_PHYSICAL_PAGE;
+			DatabasePfnEnd = XBOX_PFN_DATABASE_PHYSICAL_PAGE + (MiHighestPage > X64M_PHYSICAL_PAGE ? 32 : 16) - 1;
+		}
+		else {
+			DatabasePfn = CHIHIRO_PFN_DATABASE_PHYSICAL_PAGE;
+			DatabasePfnEnd = CHIHIRO_PFN_DATABASE_PHYSICAL_PAGE + 32 - 1;
+		}
+		DatabasePfnSize = DatabasePfnEnd + 1 - DatabasePfn;
+
+		// Clear all entries of the PFN to set all page tables in the contiguous region as empty
+		RtlFillMemoryUlong(
+			(PVOID)(CONTIGUOUS_MEMORY_BASE + (DatabasePfn << PAGE_SHIFT)),
+			DatabasePfnSize << PAGE_SHIFT,
+			0);
+
+		MiInsertPageRangeInFreeListNoBusy(0, MiHighestPage);
+	}
+
+	{
+		// Convert the very first PFN used for D3D to a PTE
+		TempAddr = CONTIGUOUS_MEMORY_BASE;
+		TempPfn.Pte.Hw = ValidKernelPteBits | PTE_PERSIST_MASK | PTE_GUARD_END_MASK | SetPfn(TempAddr);
+		MiRemovePageFromFreeList(GetPfnFromContiguous(TempAddr));
+		*GetPfnElement(GetPfnFromContiguous(TempAddr)) = TempPfn;
+		++MiPagesByUsage[Contiguous];
+	}
+
+	{
+		// Convert the PFN used for the page directory to a PTE
+		TempAddr = CONTIGUOUS_MEMORY_BASE + PAGE_DIRECTORY_PHYSICAL_ADDRESS;
+		TempPfn.Pte.Hw = ValidKernelPteBits | PTE_PERSIST_MASK | PTE_GUARD_END_MASK | SetPfn(TempAddr);
+		MiRemovePageFromFreeList(GetPfnFromContiguous(TempAddr));
+		*GetPfnElement(GetPfnFromContiguous(TempAddr)) = TempPfn;
+		++MiPagesByUsage[Contiguous];
+	}
+
+	{
+		// Convert the PFNs used for the kernel to PTEs
+		for (ULONG i = 0; i < PagesNeededForKernel; ++i) {
+			TempAddr = KERNEL_BASE + (i << PAGE_SHIFT);
+			TempPfn.Pte.Hw = ValidKernelPteBits | PTE_PERSIST_MASK | SetPfn(TempAddr) |
+				(i == (PagesNeededForKernel - 1) ? PTE_GUARD_END_MASK : 0);
+			MiRemovePageFromFreeList(GetPfnFromContiguous(TempAddr));
+			*GetPfnElement(GetPfnFromContiguous(TempAddr)) = TempPfn;
+			++MiPagesByUsage[Contiguous];
+		}
+	}
+
+	{
+		// Convert the PFNs used for the PFN database to PTEs
+		for (ULONG i = 0; i < DatabasePfnSize; ++i) {
+			TempAddr = (ULONG)ConvertPfnToContiguous(DatabasePfn) + (i << PAGE_SHIFT);
+			TempPfn.Pte.Hw = ValidKernelPteBits | PTE_PERSIST_MASK | SetPfn(TempAddr) |
+				(i == (DatabasePfnSize - 1) ? PTE_GUARD_END_MASK : 0);
+			MiRemovePageFromFreeList(GetPfnFromContiguous(TempAddr));
+			*GetPfnElement(GetPfnFromContiguous(TempAddr)) = TempPfn;
+			++MiPagesByUsage[Unknown];
+		}
+	}
+
+	{
+		// Convert the PFNs used for the NV2A instance memory to PTEs
+		PFN Nv2aPfn, Nv2aPfnEnd, Nv2aPfnSize;
+		if (MiHighestPage == MB256_HIGHEST_PHYSICAL_PAGE) {
+			Nv2aPfn = MiNV2AInstancePage;
+			Nv2aPfnEnd = MiNV2AInstancePage + NV2A_INSTANCE_PAGE_COUNT - 1;
+		}
+		else if (MiLayoutRetail || MiLayoutDevkit) {
+			Nv2aPfn = XBOX_INSTANCE_PHYSICAL_PAGE;
+			Nv2aPfnEnd = XBOX_INSTANCE_PHYSICAL_PAGE + NV2A_INSTANCE_PAGE_COUNT - 1;
+		}
+		else {
+			Nv2aPfn = CHIHIRO_INSTANCE_PHYSICAL_PAGE;
+			Nv2aPfnEnd = CHIHIRO_INSTANCE_PHYSICAL_PAGE + NV2A_INSTANCE_PAGE_COUNT - 1;
+		}
+		Nv2aPfnSize = Nv2aPfnEnd + 1 - Nv2aPfn;
+
+		for (ULONG i = 0; i < Nv2aPfnSize; ++i) {
+			TempAddr = (ULONG)ConvertPfnToContiguous(Nv2aPfn) + (i << PAGE_SHIFT);
+			TempPfn.Pte.Hw = ValidKernelPteBits | PTE_PERSIST_MASK | SetPfn(TempAddr) |
+				(i == (Nv2aPfnSize - 1) ? PTE_GUARD_END_MASK : 0);
+			MiRemovePageFromFreeList(GetPfnFromContiguous(TempAddr));
+			*GetPfnElement(GetPfnFromContiguous(TempAddr)) = TempPfn;
+			++MiPagesByUsage[Contiguous];
+		}
+
+		if (MiLayoutDevkit && (MmSystemMaxMemory == CHIHIRO_MEMORY_SIZE)) {
+			// Devkits have two nv2a instance memory, another one at the top of the second 64 MiB block
+
+			Nv2aPfn += (DEBUGKIT_FIRST_UPPER_HALF_PAGE << MiDevkitUpperHalfShift);
+			Nv2aPfnEnd += (DEBUGKIT_FIRST_UPPER_HALF_PAGE << MiDevkitUpperHalfShift);
+			Nv2aPfnSize = Nv2aPfnEnd + 1 - Nv2aPfn;
+
+			for (ULONG i = 0; i < Nv2aPfnSize; ++i) {
+				TempAddr = (ULONG)ConvertPfnToContiguous(Nv2aPfn) + (i << PAGE_SHIFT);
+				TempPfn.Pte.Hw = ValidKernelPteBits | PTE_PERSIST_MASK | SetPfn(TempAddr) |
+					(i == (Nv2aPfnSize - 1) ? PTE_GUARD_END_MASK : 0);
+				MiRemovePageFromFreeList(GetPfnFromContiguous(TempAddr));
+				*GetPfnElement(GetPfnFromContiguous(TempAddr)) = TempPfn;
+				++MiPagesByUsage[Contiguous];
+			}
+		}
+	}
+
+	{
+		// Map all PDEs of the contiguous region to point to the PFN database. This way, the PFN database itself will act
+		// as the page tables mapping all contiguous allocations
+		// NOTE: this must happen after the PTEs of the pt have been written, because writing the new PDE invalidates the
+		// large page the kernel is currently using. Otherwise, if some kernel code resides on a 4K page that was
+		// not yet cached in the TLB, it will cause a page fault
+		MMPTE TempPde = { .Hw = ValidKernelPdeBits | SetPfn(DatabasePfn << PAGE_SHIFT)};
+		for (ULONG i = 0; i < DatabasePfnSize; ++i) {
+			PMMPTE Pde = GetPdeAddress(CONTIGUOUS_MEMORY_BASE) + i * 4;
+			WritePte(Pde, TempPde.Hw + (i << PAGE_SHIFT));
+		}
+	}
+}
+
 PageType MiInsertPageInFreeListNoBusy(PFN_NUMBER Pfn)
 {
 	/*

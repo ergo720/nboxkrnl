@@ -42,8 +42,6 @@ EXPORTNUM(102) MMGLOBALDATA MmGlobalData = {
 
 BOOLEAN MmInitSystem()
 {
-	ULONG RequiredPt = 2;
-
 	XboxType = static_cast<ConsoleType>(inl(KE_SYSTEM_TYPE));
 	MiLayoutRetail = (XboxType == CONSOLE_XBOX);
 	MiLayoutChihiro = (XboxType == CONSOLE_CHIHIRO);
@@ -62,7 +60,6 @@ BOOLEAN MmInitSystem()
 		MiMaxContiguousPfn = MB256_CONTIGUOUS_MEMORY_LIMIT;
 		MiNV2AInstancePage = MB256_INSTANCE_PHYSICAL_PAGE;
 		MiPfnAddress = MB256_PFN_ADDRESS;
-		RequiredPt++;
 		if (MiLayoutDevkit) {
 			// devkit with 256 MB
 			MiDevkitUpperHalfShift = 1;
@@ -84,7 +81,6 @@ BOOLEAN MmInitSystem()
 			}
 			else {
 				MmSystemMaxMemory = CHIHIRO_MEMORY_SIZE;
-				RequiredPt += 2;
 			}
 		}
 	}
@@ -95,131 +91,17 @@ BOOLEAN MmInitSystem()
 	DWORD KernelSize = ROUND_UP_4K(pNtHeader->OptionalHeader.SizeOfImage);
 
 	// Sanity check: make sure our kernel size is below 4 MiB. A real uncompressed kernel is approximately 1.2 MiB large
-	ULONG PdeNumber = PAGES_SPANNED_LARGE(KERNEL_BASE, KernelSize);
-	PdeNumber = PAGES_SPANNED_LARGE(KERNEL_BASE, (PdeNumber + RequiredPt) * PAGE_SIZE + KernelSize); // also count the space needed for the pts
-	if ((KERNEL_BASE + KernelSize + PdeNumber * PAGE_SIZE) >= 0x80400000) {
+	if ((KERNEL_BASE + KernelSize) > 0x80400000) {
 		return FALSE;
 	}
 
-	// Mark all the entries in the pfn database as free
-	PFN DatabasePfn, DatabasePfnEnd;
-	{
-		if (MiHighestPage == MB256_HIGHEST_PHYSICAL_PAGE) {
-			DatabasePfn = ((ULONG_PTR)MiPfnAddress - PHYSICAL_MAP_BASE) >> PAGE_SHIFT;
-			DatabasePfnEnd = (((ULONG_PTR)MiPfnAddress - PHYSICAL_MAP_BASE) >> PAGE_SHIFT) + 64 - 1;
-		}
-		else if (MiLayoutRetail) {
-			DatabasePfn = XBOX_PFN_DATABASE_PHYSICAL_PAGE;
-			DatabasePfnEnd = XBOX_PFN_DATABASE_PHYSICAL_PAGE + 16 - 1;
-		}
-		else if (MiLayoutDevkit) {
-			DatabasePfn = XBOX_PFN_DATABASE_PHYSICAL_PAGE;
-			DatabasePfnEnd = XBOX_PFN_DATABASE_PHYSICAL_PAGE + (MiHighestPage > X64M_PHYSICAL_PAGE ? 32 : 16) - 1;
-		}
-		else {
-			DatabasePfn = CHIHIRO_PFN_DATABASE_PHYSICAL_PAGE;
-			DatabasePfnEnd = CHIHIRO_PFN_DATABASE_PHYSICAL_PAGE + 32 - 1;
-		}
-
-		MiInsertPageRangeInFreeListNoBusy(0, MiHighestPage);
-	}
-
-	// Map the kernel image
-	ULONG NextPageTableAddr = KERNEL_BASE + KernelSize;
-	ULONG TempPte = ValidKernelPteBits | SetPfn(KERNEL_BASE);
-	PMMPTE PteEnd = (PMMPTE)(NextPageTableAddr + GetPteOffset(KERNEL_BASE + KernelSize - 1) * 4);
-	RtlFillMemoryUlong((PCHAR)NextPageTableAddr, PAGE_SIZE, 0); // zero out the page table used by the kernel
-	{
-		ULONG Addr = KERNEL_BASE;
-		for (PMMPTE Pte = (PMMPTE)(NextPageTableAddr + GetPteOffset(KERNEL_BASE) * 4); Pte <= PteEnd; ++Pte) {
-			WritePte(Pte, TempPte);
-
-			// NOTE: this cannot use the overload MiRemovePageFromFreeList that updates PtesUsed of the pfn of the page table that maps this allocation. This, because
-			// the PDE of the kernel is written below, and thus GetPfnOfPt will calculate a wrong physical address for the page table, causing it to corrupt
-			// the PFN entry with index zero
-			PXBOX_PFN Pf = MiRemovePageFromFreeList(GetPfnFromContiguous(Addr));
-			Pf->Busy.Busy = 1;
-			Pf->Busy.BusyType = Contiguous;
-			Pf->Busy.LockCount = 0;
-			Pf->Busy.PteIndex = GetPteOffset(GetVAddrMappedByPte(Pte));
-			++MiPagesByUsage[Contiguous];
-
-			TempPte += PAGE_SIZE;
-			Addr += PAGE_SIZE;
-		}
-		PteEnd->Hw |= PTE_GUARD_END_MASK;
-	}
+	MiInitPFN(BYTES_TO_PAGES(KernelSize));
 
 	{
-		// Map the pt of the kernel image. This is backed by the page immediately following it
-		// This must happen after the ptes of the pt have been written, because writing the new pde invalidates the large page the kernel is currently using. Otherwise,
-		// if some kernel code resides on a 4K page that was not yet cached in the TLB, it will cause a page fault
-		WritePte(GetPdeAddress(KERNEL_BASE), ValidKernelPdeBits | SetPfn(NextPageTableAddr)); // write pde for the kernel image and also of the pt
-		PXBOX_PFN Pf = MiRemovePageFromFreeList(GetPfnFromContiguous(NextPageTableAddr));
-		Pf->PtPageFrame.Busy = 1;
-		Pf->PtPageFrame.BusyType = VirtualPageTable;
-		Pf->PtPageFrame.LockCount = 0;
-		Pf->PtPageFrame.PtesUsed = PAGES_SPANNED(KERNEL_BASE, KernelSize);
-		++MiPagesByUsage[VirtualPageTable];
-		NextPageTableAddr += PAGE_SIZE;
-	}
-
-	{
-		// Map the first contiguous page for d3d
-		// Skip the pde since that's already been written by the kernel image allocation of above
-		PMMPTE Pte = GetPteAddress(CONTIGUOUS_MEMORY_BASE);
-		TempPte = ValidKernelPteBits | PTE_PERSIST_MASK | PTE_GUARD_END_MASK | SetPfn(CONTIGUOUS_MEMORY_BASE);
-		WritePte(Pte, TempPte);
-		MiRemovePageFromFreeList(GetPfnFromContiguous(CONTIGUOUS_MEMORY_BASE), Contiguous, Pte);
-	}
-
-	{
-		// Map the page directory
-		// Skip the pde since that's already been written by the kernel image allocation of above
-		PMMPTE Pte = GetPteAddress(CONTIGUOUS_MEMORY_BASE + PAGE_DIRECTORY_PHYSICAL_ADDRESS);
-		TempPte = ValidKernelPteBits | PTE_PERSIST_MASK | PTE_GUARD_END_MASK | SetPfn(CONTIGUOUS_MEMORY_BASE + PAGE_DIRECTORY_PHYSICAL_ADDRESS);
-		WritePte(Pte, TempPte);
-		MiRemovePageFromFreeList(GetPfnFromContiguous(CONTIGUOUS_MEMORY_BASE + PAGE_DIRECTORY_PHYSICAL_ADDRESS), Contiguous, Pte);
-	}
-
-	// Unmap all the remaining contiguous memory using 4 MiB pages
-	PteEnd = GetPdeAddress(CONTIGUOUS_MEMORY_BASE + MmSystemMaxMemory - 1);
-	for (PMMPTE Pte = GetPdeAddress(ROUND_UP(NextPageTableAddr, PAGE_LARGE_SIZE)); Pte <= PteEnd; ++Pte) {
-		WriteZeroPte(Pte);
-	}
-
-	{
-		// Map the pfn database
-		ULONG Addr = reinterpret_cast<ULONG>ConvertPfnToContiguous(DatabasePfn);
-		WritePte(GetPdeAddress(Addr), ValidKernelPdeBits | SetPfn(NextPageTableAddr)); // write pde for the pfn database 1
-		MiRemoveAndZeroPageTableFromFreeList(GetPfnFromContiguous(NextPageTableAddr), VirtualPageTable, GetPdeAddress(Addr));
-		NextPageTableAddr += PAGE_SIZE;
-		if ((MiLayoutDevkit && (MiHighestPage > X64M_PHYSICAL_PAGE)) || (MmSystemMaxMemory == MB256_MEMORY_SIZE)) {
-			// on devkits and 256 MiB systems, the pfn database crosses a 4 MiB boundary, so it needs another pt
-			WritePte(GetPdeAddress(ROUND_UP(Addr, MiB(4))), ValidKernelPdeBits | SetPfn(NextPageTableAddr)); // write pde for the pfn database 2
-			MiRemoveAndZeroPageTableFromFreeList(GetPfnFromContiguous(NextPageTableAddr), VirtualPageTable, GetPdeAddress(ROUND_UP(Addr, MiB(4))));
-			NextPageTableAddr += PAGE_SIZE;
-		}
-		TempPte = ValidKernelPteBits | PTE_PERSIST_MASK | SetPfn(Addr);
-		PteEnd = GetPteAddress(ConvertPfnToContiguous(DatabasePfnEnd));
-		for (PMMPTE Pte = GetPteAddress(Addr); Pte <= PteEnd; ++Pte) { // write ptes for the pfn database
-			WritePte(Pte, TempPte);
-			TempPte += PAGE_SIZE;
-		}
-
-		// Only write the pfns after the database has all its ptes written, to avoid triggering page faults
-		for (PMMPTE Pte = GetPteAddress(Addr); Pte <= PteEnd; ++Pte) {
-			MiRemovePageFromFreeList(GetPfnFromContiguous(Addr), Unknown, Pte);
-			Addr += PAGE_SIZE;
-		}
-		PteEnd->Hw |= PTE_GUARD_END_MASK;
-	}
-
-	{
-		// Write the pdes of the WC (tiled) memory - no page tables
-		TempPte = ValidKernelPteBits | PTE_PAGE_LARGE_MASK | SetPfn(WRITE_COMBINED_BASE);
+		// Write the PDEs of the WC (tiled) memory - no page tables
+		ULONG TempPte = ValidKernelPteBits | PTE_PAGE_LARGE_MASK | SetPfn(WRITE_COMBINED_BASE);
 		TempPte |= SetWriteCombine(TempPte);
-		PdeNumber = PAGES_SPANNED_LARGE(WRITE_COMBINED_BASE, WRITE_COMBINED_SIZE);
+		ULONG PdeNumber = PAGES_SPANNED_LARGE(WRITE_COMBINED_BASE, WRITE_COMBINED_SIZE);
 		ULONG i = 0;
 		for (PMMPTE Pte = GetPdeAddress(WRITE_COMBINED_BASE); i < PdeNumber; ++i) {
 			WritePte(Pte, TempPte);
@@ -227,7 +109,7 @@ BOOLEAN MmInitSystem()
 			++Pte;
 		}
 
-		// Write the pdes of the UC memory region - no page tables
+		// Write the PDEs of the UC memory region - no page tables
 		TempPte = ValidKernelPteBits | PTE_PAGE_LARGE_MASK | DisableCachingBits | SetPfn(UNCACHED_BASE);
 		PdeNumber = PAGES_SPANNED_LARGE(UNCACHED_BASE, UNCACHED_SIZE);
 		i = 0;
@@ -239,57 +121,10 @@ BOOLEAN MmInitSystem()
 	}
 
 	{
-		// Map the nv2a instance memory
-		PFN Pfn, PfnEnd;
-		if (MiHighestPage == MB256_HIGHEST_PHYSICAL_PAGE) {
-			Pfn = MiNV2AInstancePage;
-			PfnEnd = MiNV2AInstancePage + NV2A_INSTANCE_PAGE_COUNT - 1;
+		// Unmap the ram window starting at address zero
+		for (PMMPTE Pte = GetPdeAddress(0), PteEnd = GetPdeAddress(MmSystemMaxMemory - 1); Pte <= PteEnd; ++Pte) {
+			WriteZeroPte(Pte);
 		}
-		else if (MiLayoutRetail || MiLayoutDevkit) {
-			Pfn = XBOX_INSTANCE_PHYSICAL_PAGE;
-			PfnEnd = XBOX_INSTANCE_PHYSICAL_PAGE + NV2A_INSTANCE_PAGE_COUNT - 1;
-		}
-		else {
-			Pfn = CHIHIRO_INSTANCE_PHYSICAL_PAGE;
-			PfnEnd = CHIHIRO_INSTANCE_PHYSICAL_PAGE + NV2A_INSTANCE_PAGE_COUNT - 1;
-		}
-
-		ULONG Addr = reinterpret_cast<ULONG>ConvertPfnToContiguous(Pfn);
-		TempPte = ValidKernelPteBits | DisableCachingBits | SetPfn(Addr);
-		PteEnd = GetPteAddress(ConvertPfnToContiguous(PfnEnd));
-		for (PMMPTE Pte = GetPteAddress(Addr); Pte <= PteEnd; ++Pte) { // write ptes for the instance memory
-			WritePte(Pte, TempPte);
-			MiRemovePageFromFreeList(GetPfnFromContiguous(Addr), Contiguous, Pte);
-			TempPte += PAGE_SIZE;
-			Addr += PAGE_SIZE;
-		}
-		PteEnd->Hw |= PTE_GUARD_END_MASK;
-
-		if (MiLayoutDevkit && (MmSystemMaxMemory == CHIHIRO_MEMORY_SIZE)) {
-			// Devkits have two nv2a instance memory, another one at the top of the second 64 MiB block
-
-			Pfn += (DEBUGKIT_FIRST_UPPER_HALF_PAGE << MiDevkitUpperHalfShift);
-			PfnEnd += (DEBUGKIT_FIRST_UPPER_HALF_PAGE << MiDevkitUpperHalfShift);
-			Addr = reinterpret_cast<ULONG>ConvertPfnToContiguous(Pfn);
-			WritePte(GetPdeAddress(Addr), ValidKernelPdeBits | SetPfn(NextPageTableAddr)); // write pde for the second instance memory
-			MiRemoveAndZeroPageTableFromFreeList(GetPfnFromContiguous(NextPageTableAddr), VirtualPageTable, GetPdeAddress(Addr));
-
-			TempPte = ValidKernelPteBits | DisableCachingBits | SetPfn(Addr);
-			PteEnd = GetPteAddress(ConvertPfnToContiguous(PfnEnd));
-			for (PMMPTE Pte = GetPteAddress(Addr); Pte <= PteEnd; ++Pte) { // write ptes for the second instance memory
-				WritePte(Pte, TempPte);
-				MiRemovePageFromFreeList(GetPfnFromContiguous(Addr), Contiguous, Pte);
-				TempPte += PAGE_SIZE;
-				Addr += PAGE_SIZE;
-			}
-			PteEnd->Hw |= PTE_GUARD_END_MASK;
-		}
-	}
-
-	// Unmap the ram window starting at address zero
-	PteEnd = GetPdeAddress(MmSystemMaxMemory - 1);
-	for (PMMPTE Pte = GetPdeAddress(0); Pte <= PteEnd; ++Pte) {
-		WriteZeroPte(Pte);
 	}
 
 	// We have changed the memory mappings so flush the tlb now
@@ -356,12 +191,16 @@ EXPORTNUM(166) PVOID XBOXAPI MmAllocateContiguousMemoryEx
 		return nullptr;
 	}
 
-	ULONG CurrentPfn = ROUND_DOWN(HighestPfn, PfnAlignment), FoundPages = 0;
-	do {
+	// Aligned size to subtract from next aligned PFN to reach previous aligned PFN
+	ULONG AlignedSizeToSubtract = ROUND_UP(NumberOfPages, PfnAlignment) - NumberOfPages + 1;
+	ULONG CurrentPfn = HighestPfn + 1, FoundPages = 0;
+	CurrentPfn = ROUND_DOWN(CurrentPfn, PfnAlignment) - AlignedSizeToSubtract;
+
+	while ((LONG)CurrentPfn >= (LONG)LowestPfn) {
 		PXBOX_PFN Pf = GetPfnElement(CurrentPfn);
-		if (Pf->Busy.Busy) {
+		if ((Pf->Pte.Hw & PTE_VALID_MASK) || Pf->Busy.Busy) {
 			FoundPages = 0;
-			CurrentPfn = ROUND_DOWN(CurrentPfn - 1, PfnAlignment);
+			CurrentPfn = ROUND_DOWN(CurrentPfn, PfnAlignment) - AlignedSizeToSubtract;
 			continue;
 		}
 
@@ -371,69 +210,29 @@ EXPORTNUM(166) PVOID XBOXAPI MmAllocateContiguousMemoryEx
 		}
 
 		--CurrentPfn;
-	} while ((LONG)CurrentPfn >= (LONG)LowestPfn);
+	}
 
 	if (FoundPages != NumberOfPages) {
 		MiUnlock(OldIrql);
 		return nullptr;
 	}
 
-	PMMPTE Pte = GetPteAddress(CONTIGUOUS_MEMORY_BASE + (CurrentPfn << PAGE_SHIFT)), StartPte = Pte, PteEnd = Pte + NumberOfPages - 1;
-	while (Pte <= PteEnd) {
-		PMMPTE Pde = GetPteAddress(Pte);
-		if ((Pde->Hw & PTE_VALID_MASK) == 0) {
-			++NumberOfPages;
-		}
-		Pte = PMMPTE((PCHAR)Pte + PAGE_SIZE);
-	}
-
-	if (NumberOfPages > MiRetailRegion.PagesAvailable) {
-		MiUnlock(OldIrql);
-		return nullptr;
-	}
-
-	Pte = StartPte;
-	while (Pte <= PteEnd) {
-		if ((Pte == StartPte) || IsPteOnPdeBoundary(Pte)) {
-			PMMPTE Pde = GetPteAddress(Pte);
-			if ((Pde->Hw & PTE_VALID_MASK) == 0) {
-				// Look for any retail page that's not inside our free contiguous range we found above
-				PFN_NUMBER PageTablePfn = 0xFFFFFFFF;
-				for (PFN_COUNT ListIdx = 0; ListIdx < PFN_NUM_LISTS; ++ListIdx) {
-					PFNFREE CandidatePf = MiRetailRegion.FreeListHead[ListIdx];
-					while (true) {
-						NT_ASSERT(XBOX_PFN(CandidatePf).Busy.Busy == 0); // linked free entries must not be in use
-						if (CandidatePf.Blink != PFN_LIST_END) {
-							PFN_NUMBER CandidatePfn = DecodeFreePfn(CandidatePf.Blink, ListIdx);
-							if ((CandidatePfn < CurrentPfn) || (CandidatePfn > (CurrentPfn + NumberOfPages - 1))) { // is the PFN outside our free range?
-								PageTablePfn = CandidatePfn;
-								goto FoundPageTablePfn;
-							}
-							else {
-								CandidatePf = GetPfnElement(CandidatePfn)->Free; // it's not, move to the previous free PFN entry
-								continue;
-							}
-						}
-						break; // reached the end of this list, move to another
-					}
-				}
-				FoundPageTablePfn:
-				NT_ASSERT(PageTablePfn != 0xFFFFFFFF); // must have found a free entry because of the above check for available free page
-				WritePte(Pde, ValidKernelPdeBits | SetPfn(ConvertPfnToContiguous(PageTablePfn)));
-				MiRemoveAndZeroPageTableFromFreeList(PageTablePfn, VirtualPageTable, Pde);
-			}
-		}
-		NT_ASSERT((GetPteAddress(Pte)->Hw & PTE_VALID_MASK) == 1);
-		MiRemovePageFromFreeList(CurrentPfn, Contiguous, Pte);
-		WritePte(Pte, TempPte.Hw | ((CurrentPfn << PAGE_SHIFT) + CONTIGUOUS_MEMORY_BASE));
+	ULONG TempAddr = CONTIGUOUS_MEMORY_BASE + (CurrentPfn << PAGE_SHIFT), StartAddr = TempAddr;
+	XBOX_PFN TempPfn;
+	for (ULONG i = 0; i < NumberOfPages; ++i) {
+		ULONG TempAddr = CONTIGUOUS_MEMORY_BASE + (CurrentPfn << PAGE_SHIFT);
+		NT_ASSERT((GetPdeAddress(TempAddr)->Hw & PTE_VALID_MASK) == 1);
+		TempPfn.Pte.Hw = TempPte.Hw | SetPfn(TempAddr) |
+			(i == (NumberOfPages - 1) ? PTE_GUARD_END_MASK : 0);
+		MiRemovePageFromFreeList(GetPfnFromContiguous(TempAddr));
+		*GetPfnElement(GetPfnFromContiguous(TempAddr)) = TempPfn;
+		++MiPagesByUsage[Contiguous];
 		++CurrentPfn;
-		++Pte;
 	}
-	PteEnd->Hw |= PTE_GUARD_END_MASK;
 
 	MiUnlock(OldIrql);
 
-	return (PVOID)GetVAddrMappedByPte(StartPte);
+	return (PVOID)StartAddr;
 }
 
 EXPORTNUM(167) PVOID XBOXAPI MmAllocateSystemMemory
@@ -475,21 +274,11 @@ EXPORTNUM(168) PVOID XBOXAPI MmClaimGpuInstanceMemory
 		if (NumberOfBytes != MiNV2AInstanceMemoryBytes) {
 			PFN Pfn = MiNV2AInstancePage + NV2A_INSTANCE_PAGE_COUNT - (ROUND_UP_4K(MiNV2AInstanceMemoryBytes) >> PAGE_SHIFT);
 			PFN PfnEnd = MiNV2AInstancePage + NV2A_INSTANCE_PAGE_COUNT - (NumberOfBytes >> PAGE_SHIFT) - 1;
-			PMMPTE Pte = GetPteAddress(ConvertPfnToContiguous(Pfn));
-			PMMPTE PteEnd = GetPteAddress(ConvertPfnToContiguous(PfnEnd));
 
-			// NOTE1: we use GetPfnFromContiguous for the found pfn because the instance memory uses physical addresses in the contiguous region
-			// NOTE2: it's not necessary to check if PtesUsed drops to zero here because in all systems, the PFN database is either before or
-			// after the instance memory, and it's never deallocated
-			while (Pte <= PteEnd) {
-				NT_ASSERT(Pte->Hw & PTE_VALID_MASK);
-				PFN_NUMBER CurrentPfn = GetPfnFromContiguous(Pte->Hw);
-				WriteZeroPte(Pte);
-				MiFlushTlbForPage((PVOID)GetVAddrMappedByPte(Pte));
-				MiInsertPageInFreeList(CurrentPfn);
-				PXBOX_PFN Pf = GetPfnOfPt(Pte);
-				--Pf->PtPageFrame.PtesUsed;
-				++Pte;
+			while (Pfn <= PfnEnd) {
+				MiInsertPageInFreeList(Pfn);
+				MiFlushTlbForPage(ConvertPfnToContiguous(Pfn));
+				++Pfn;
 			}
 
 			if (MiLayoutDevkit && (MmSystemMaxMemory == CHIHIRO_MEMORY_SIZE)) {
@@ -498,26 +287,11 @@ EXPORTNUM(168) PVOID XBOXAPI MmClaimGpuInstanceMemory
 
 				Pfn += (DEBUGKIT_FIRST_UPPER_HALF_PAGE << MiDevkitUpperHalfShift);
 				PfnEnd += (DEBUGKIT_FIRST_UPPER_HALF_PAGE << MiDevkitUpperHalfShift);
-				Pte = GetPteAddress(ConvertPfnToContiguous(Pfn));
-				PteEnd = GetPteAddress(ConvertPfnToContiguous(PfnEnd));
 
-				while (Pte <= PteEnd) {
-					NT_ASSERT(Pte->Hw & PTE_VALID_MASK);
-					PFN_NUMBER CurrentPfn = GetPfnFromContiguous(Pte->Hw);
-					WriteZeroPte(Pte);
-					MiFlushTlbForPage((PVOID)GetVAddrMappedByPte(Pte));
-					MiInsertPageInFreeList(CurrentPfn);
-					PXBOX_PFN Pf = GetPfnOfPt(Pte);
-					--Pf->PtPageFrame.PtesUsed;
-					if (Pf->PtPageFrame.PtesUsed == 0) {
-						// If PtesUsed drops to zero, we can also free the page table and zero out the PDE for it
-						PMMPTE Pde = GetPteAddress(Pte);
-						PFN_NUMBER PtPfn = GetPfnFromContiguous(Pde->Hw);
-						WriteZeroPte(Pde);
-						MiFlushTlbForPage((PVOID)GetVAddrMappedByPte(Pde));
-						MiInsertPageInFreeList(PtPfn);
-					}
-					++Pte;
+				while (Pfn <= PfnEnd) {
+					MiInsertPageInFreeList(Pfn);
+					MiFlushTlbForPage(ConvertPfnToContiguous(Pfn));
+					++Pfn;
 				}
 			}
 			MiNV2AInstanceMemoryBytes = NumberOfBytes;
@@ -564,17 +338,15 @@ EXPORTNUM(171) VOID XBOXAPI MmFreeContiguousMemory
 	KIRQL OldIrql = MiLock();
 
 	ULONG Stop = FALSE;
-	PMMPTE Pte = GetPteAddress(BaseAddress);
+	PFN_NUMBER Pfn = GetPfnFromContiguous(BaseAddress);
 
 	while (!Stop) {
-		Stop = Pte->Hw & PTE_GUARD_END_MASK;
-		PFN_NUMBER Pfn = (PFN_NUMBER)ConvertContiguousToPhysical(Pte->Hw) >> PAGE_SHIFT;
-		WriteZeroPte(Pte);
-		MiFlushTlbForPage((PVOID)GetVAddrMappedByPte(Pte));
+		PXBOX_PFN Pf = GetPfnElement(Pfn);
+		NT_ASSERT((Pf->Pte.Hw & PTE_VALID_MASK) == 1);
+		Stop = Pf->Pte.Hw & PTE_GUARD_END_MASK;
 		MiInsertPageInFreeList(Pfn);
-		PXBOX_PFN Pf = GetPfnOfPt(Pte);
-		--Pf->PtPageFrame.PtesUsed;
-		++Pte;
+		MiFlushTlbForPage(ConvertPfnToContiguous(Pfn));
+		++Pfn;
 	}
 
 	MiUnlock(OldIrql);
