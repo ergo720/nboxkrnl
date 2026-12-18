@@ -61,6 +61,7 @@ EXPORTNUM(37) DLLEXPORT NTSTATUS XBOXAPI FscSetCacheSize
 
 
 inline ULONG FscCurrNumberOfCachePages = 0;
+extern PFSCACHE_ELEMENT FscCacheElementArray;
 
 NTSTATUS FscMapElementPage(PFSCACHE_EXTENSION CacheExtension, ULONGLONG ByteOffset, PVOID *ReturnedBuffer, BOOLEAN IsWrite);
 VOID FscUnmapElementPage(PVOID Buffer);

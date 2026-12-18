@@ -174,8 +174,8 @@ inline bool MiLayoutRetail;
 inline bool MiLayoutChihiro;
 inline bool MiLayoutDevkit;
 
-PFN_NUMBER MiRemoveRetailPageFromFreeList();
-PFN_NUMBER MiRemoveDevkitPageFromFreeList();
+PFN_NUMBER MiFindRetailPageFromFreeList();
+PFN_NUMBER MiFindDevkitPageFromFreeList();
 
 // Highest pfn available for contiguous allocations
 inline PFN MiMaxContiguousPfn = XBOX_CONTIGUOUS_MEMORY_LIMIT;
@@ -194,9 +194,9 @@ inline PFNREGION MiRetailRegion = { {{ PFN_LIST_END, PFN_LIST_END }, { PFN_LIST_
 // Tracks free pfns for the upper 64 MiB of a devkit
 inline PFNREGION MiDevkitRegion = { {{ PFN_LIST_END, PFN_LIST_END }, { PFN_LIST_END, PFN_LIST_END }}, 0 };
 // Tracks free pte blocks in the system region
-inline PTEREGION MiSystemPteRegion = { PTE_LIST_END << 2, SYSTEM_MEMORY_BASE, SYSTEM_MEMORY_END, &MiRetailRegion.PagesAvailable, MiRemoveRetailPageFromFreeList };
+inline PTEREGION MiSystemPteRegion = { PTE_LIST_END << 2, SYSTEM_MEMORY_BASE, SYSTEM_MEMORY_END, &MiRetailRegion.PagesAvailable, MiFindRetailPageFromFreeList };
 // Tracks free pte blocks in the devkit region
-inline PTEREGION MiDevkitPteRegion = { PTE_LIST_END << 2, DEVKIT_MEMORY_BASE, DEVKIT_MEMORY_END, &MiDevkitRegion.PagesAvailable, MiRemoveDevkitPageFromFreeList };
+inline PTEREGION MiDevkitPteRegion = { PTE_LIST_END << 2, DEVKIT_MEMORY_BASE, DEVKIT_MEMORY_END, &MiDevkitRegion.PagesAvailable, MiFindDevkitPageFromFreeList };
 // Start address of the pfn database
 inline PCHAR MiPfnAddress = XBOX_PFN_ADDRESS;
 // Lock used to synchronize access to the VAD tree
@@ -222,7 +222,7 @@ VOID MiRemovePageFromFreeList(PFN_NUMBER Pfn, PageType BusyType, PMMPTE Pte);
 VOID MiRemoveAndZeroPageTableFromFreeList(PFN_NUMBER Pfn, PageType BusyType, PMMPTE Pte);
 VOID MiRemoveAndZeroPageFromFreeList(PFN_NUMBER Pfn, PageType BusyType, PMMPTE Pte);
 PFN_NUMBER MiRemovePageFromFreeList(PageType BusyType, PMMPTE Pte, PFN_COUNT(*AllocationRoutine)());
-PFN_NUMBER MiRemoveAnyPageFromFreeList();
+PFN_NUMBER MiFindAnyPageFromFreeList();
 PVOID MiAllocateSystemMemory(ULONG NumberOfBytes, ULONG Protect, PageType BusyType, BOOLEAN AddGuardPage);
 ULONG MiFreeSystemMemory(PVOID BaseAddress, ULONG NumberOfBytes);
 BOOLEAN MiConvertPageToPtePermissions(ULONG Protect, PMMPTE Pte);
@@ -231,3 +231,4 @@ DWORD MiConvertPteToPagePermissions(ULONG PteMask);
 NTSTATUS XBOXAPI MiPageFaultHandler(ULONG Cr2, ULONG Eip);
 PMMPTE MiReservePtes(PPTEREGION PteRegion, ULONG NumberOfPtes);
 VOID MiReleasePtes(PPTEREGION PteRegion, PMMPTE StartPte, ULONG NumberOfPtes);
+VOID MiRelocateBusyPage(PFN_NUMBER Pfn);

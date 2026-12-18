@@ -77,7 +77,7 @@ BOOLEAN MmInitSystem()
 			// If the devkit has only 64 MiB of ram, put all of its pages in the retail region
 			if (MiHighestPage < X64M_PHYSICAL_PAGE) {
 				MiDevkitPteRegion.PagesAvailable = &MiRetailRegion.PagesAvailable;
-				MiDevkitPteRegion.AllocationRoutine = MiRemoveRetailPageFromFreeList;
+				MiDevkitPteRegion.AllocationRoutine = MiFindRetailPageFromFreeList;
 			}
 			else {
 				MmSystemMaxMemory = CHIHIRO_MEMORY_SIZE;
@@ -198,12 +198,17 @@ EXPORTNUM(166) PVOID XBOXAPI MmAllocateContiguousMemoryEx
 
 	while ((LONG)CurrentPfn >= (LONG)LowestPfn) {
 		PXBOX_PFN Pf = GetPfnElement(CurrentPfn);
-		if ((Pf->Pte.Hw & PTE_VALID_MASK) || Pf->Busy.Busy) {
+
+		// Exclude any page used for contiguous allocations and those that are locked
+		if ((Pf->Pte.Hw & PTE_VALID_MASK) || (Pf->Busy.Busy && Pf->Busy.LockCount)) {
 			FoundPages = 0;
 			CurrentPfn = ROUND_DOWN(CurrentPfn, PfnAlignment) - AlignedSizeToSubtract;
 			continue;
 		}
 
+		// This page is either free or a non-contiguous allocation that is not locked. Basically, any allocation
+		// done by NtAllocateVirtualMemory, ExAllocatePoolWithTag, MmAllocateSystemMemory, MmCreateKernelStack
+		// and MmDbgAllocateMemory are usable here
 		++FoundPages;
 		if (FoundPages == NumberOfPages) {
 			break;
@@ -217,22 +222,50 @@ EXPORTNUM(166) PVOID XBOXAPI MmAllocateContiguousMemoryEx
 		return nullptr;
 	}
 
-	ULONG TempAddr = CONTIGUOUS_MEMORY_BASE + (CurrentPfn << PAGE_SHIFT), StartAddr = TempAddr;
+	// Allocate any free pages we found in the range to avoid relocating them later
+	ULONG StartPfn = CurrentPfn;
 	XBOX_PFN TempPfn;
+	FoundPages = 0;
 	for (ULONG i = 0; i < NumberOfPages; ++i) {
-		ULONG TempAddr = CONTIGUOUS_MEMORY_BASE + (CurrentPfn << PAGE_SHIFT);
-		NT_ASSERT((GetPdeAddress(TempAddr)->Hw & PTE_VALID_MASK) == 1);
-		TempPfn.Pte.Hw = TempPte.Hw | SetPfn(TempAddr) |
-			(i == (NumberOfPages - 1) ? PTE_GUARD_END_MASK : 0);
-		MiRemovePageFromFreeList(GetPfnFromContiguous(TempAddr));
-		*GetPfnElement(GetPfnFromContiguous(TempAddr)) = TempPfn;
-		++MiPagesByUsage[Contiguous];
+		PXBOX_PFN Pf = GetPfnElement(CurrentPfn);
+
+		if (Pf->Busy.Busy == 0) {
+			ULONG TempAddr = CONTIGUOUS_MEMORY_BASE + (CurrentPfn << PAGE_SHIFT);
+			NT_ASSERT((GetPdeAddress(TempAddr)->Hw & PTE_VALID_MASK) == 1);
+			TempPfn.Pte.Hw = TempPte.Hw | SetPfn(TempAddr) |
+				(i == (NumberOfPages - 1) ? PTE_GUARD_END_MASK : 0);
+			MiRemovePageFromFreeList(GetPfnFromContiguous(TempAddr));
+			*GetPfnElement(GetPfnFromContiguous(TempAddr)) = TempPfn;
+			++MiPagesByUsage[Contiguous];
+			++FoundPages;
+		}
 		++CurrentPfn;
+	}
+
+	// If we haven't allocated all requested pages, relocate the remaining busy pages in the range
+	if (FoundPages != NumberOfPages) {
+		CurrentPfn = StartPfn;
+
+		for (ULONG i = 0; i < NumberOfPages; ++i) {
+			PXBOX_PFN Pf = GetPfnElement(CurrentPfn);
+
+			if ((Pf->Pte.Hw & PTE_VALID_MASK) == 0) {
+				ULONG TempAddr = CONTIGUOUS_MEMORY_BASE + (CurrentPfn << PAGE_SHIFT);
+				TempPfn.Pte.Hw = TempPte.Hw | SetPfn(TempAddr) |
+					(i == (NumberOfPages - 1) ? PTE_GUARD_END_MASK : 0);
+				MiRelocateBusyPage(CurrentPfn);
+				*GetPfnElement(GetPfnFromContiguous(TempAddr)) = TempPfn;
+				++MiPagesByUsage[Contiguous];
+				++FoundPages;
+			}
+			++CurrentPfn;
+		}
+		NT_ASSERT(FoundPages == NumberOfPages);
 	}
 
 	MiUnlock(OldIrql);
 
-	return (PVOID)StartAddr;
+	return ConvertPfnToContiguous(StartPfn);
 }
 
 EXPORTNUM(167) PVOID XBOXAPI MmAllocateSystemMemory

@@ -26,7 +26,7 @@
 
 
 // Array that tracks information about each page allocated for file system cache usage
-static PFSCACHE_ELEMENT FscCacheElementArray = nullptr;
+PFSCACHE_ELEMENT FscCacheElementArray = nullptr;
 
 // List of all cache elements currently allocated. Most recently used elements are at the tail, and least used are at the head
 static LIST_ENTRY FscCacheElementListHead;

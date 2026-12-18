@@ -295,7 +295,7 @@ EXPORTNUM(184) NTSTATUS XBOXAPI NtAllocateVirtualMemory
 	}
 	EnoughPages:
 
-	PFN_COUNT(*PfnAllocationRoutine)() = MiAllowNonDebuggerOnTop64MiB ? MiRemoveAnyPageFromFreeList : MiRemoveRetailPageFromFreeList;
+	PFN_COUNT(*PfnAllocationRoutine)() = MiAllowNonDebuggerOnTop64MiB ? MiFindAnyPageFromFreeList : MiFindRetailPageFromFreeList;
 	VOID(*PageAllocationRoutine)(PFN_NUMBER, PageType, PMMPTE) = AllocationType & MEM_NOZERO ?
 		(VOID(*)(PFN_NUMBER, PageType, PMMPTE))MiRemovePageFromFreeList : MiRemoveAndZeroPageFromFreeList;
 	PageType BusyType = (Protect & (PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE
@@ -307,14 +307,14 @@ EXPORTNUM(184) NTSTATUS XBOXAPI NtAllocateVirtualMemory
 			PMMPTE PointerPde = GetPteAddress(PointerPte);
 			if ((PointerPde->Hw & PTE_VALID_MASK) == 0) {
 				PFN_NUMBER PageTablePfn = PfnAllocationRoutine();
-				WritePte(PointerPde, ValidKernelPdeBits | SetPfn(ConvertPfnToContiguous(PageTablePfn)));
+				WritePte(PointerPde, ValidKernelPdeBits | SetPfn(PageTablePfn << PAGE_SHIFT));
 				MiRemoveAndZeroPageTableFromFreeList(PageTablePfn, VirtualPageTable, PointerPde);
 			}
 		}
 
 		if (PointerPte->Hw == 0) {
 			PFN_NUMBER PagePfn = PfnAllocationRoutine();
-			WritePte(PointerPte, TempPte.Hw | SetPfn(ConvertPfnToContiguous(PagePfn)));
+			WritePte(PointerPte, TempPte.Hw | SetPfn(PagePfn << PAGE_SHIFT));
 			PageAllocationRoutine(PagePfn, BusyType, PointerPte);
 		}
 

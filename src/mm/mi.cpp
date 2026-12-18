@@ -20,6 +20,8 @@
 
 #include "mi.hpp"
 #include "rtl.hpp"
+#include "fsc.hpp"
+#include <string.h>
 #include <assert.h>
 
 
@@ -175,6 +177,105 @@ VOID MiInitPFN(ULONG PagesNeededForKernel)
 			WritePte(Pde, TempPde.Hw + (i << PAGE_SHIFT));
 		}
 	}
+}
+
+VOID MiRelocateBusyPage(PFN_NUMBER Pfn)
+{
+	PXBOX_PFN OldPf = GetPfnElement(Pfn);
+
+	NT_ASSERT(OldPf->Busy.Busy == 1);
+	NT_ASSERT(OldPf->Busy.LockCount == 0);
+
+	PMMPTE PteToRelocate = nullptr;
+	if ((OldPf->Busy.BusyType == VirtualPageTable) || (OldPf->Busy.BusyType == SystemPageTable)) {
+		// Scan the page directory until we find the PDE that maps the page table to relocate
+		PMMPTE Pde = GetPdeAddress((OldPf->Busy.BusyType == VirtualPageTable) ? LOWEST_USER_ADDRESS : SYSTEM_MEMORY_BASE);
+		while (true) {
+			if ((Pde->Hw & PTE_VALID_MASK) && ((Pde->Hw >> PAGE_SHIFT) == Pfn)) {
+				PteToRelocate = Pde;
+				break;
+			}
+			++Pde;
+			NT_ASSERT(Pde <= GetPdeAddress((OldPf->Busy.BusyType == VirtualPageTable) ? HIGHEST_USER_ADDRESS : SYSTEM_MEMORY_END));
+		}
+	}
+	else if (OldPf->Busy.BusyType == Cache) {
+		// FscCache.Index is the index of the cache page in the global FscCacheElementArray
+		ULONG_PTR Addr = ROUND_DOWN_4K(FscCacheElementArray[OldPf->FscCache.Index].CacheBuffer);
+		PteToRelocate = GetPteAddress(Addr);
+	}
+	else {
+		// The general idea here is to scan the page directory for the PDEs that map valid page tables in
+		// the memory region, then find the offset of the PTE in the page table and check if it matches
+		// the PFN we are looking for
+
+		ULONG RegionStart, RegionEnd;
+		bool CanHaveGuardPage = false;
+		if ((OldPf->Busy.BusyType == Image) || (OldPf->Busy.BusyType == VirtualMemory)) {
+			RegionStart = LOWEST_USER_ADDRESS;
+			RegionEnd = HIGHEST_USER_ADDRESS;
+			CanHaveGuardPage = true;
+		}
+		else if (OldPf->Busy.BusyType == Debugger) {
+			RegionStart = DEVKIT_MEMORY_BASE;
+			RegionEnd = DEVKIT_MEMORY_END;
+		}
+		else {
+			NT_ASSERT((OldPf->Busy.BusyType != Unknown) && (OldPf->Busy.BusyType != Contiguous) && (OldPf->Busy.BusyType != Max));
+			NT_ASSERT((OldPf->Busy.BusyType == Pool) || (OldPf->Busy.BusyType == Stack) || (OldPf->Busy.BusyType == SystemMemory));
+			RegionStart = SYSTEM_MEMORY_BASE;
+			RegionEnd = SYSTEM_MEMORY_END;
+		}
+
+		PMMPTE Pde = GetPdeAddress(RegionStart);
+		while (true) {
+
+			if (Pde->Hw & PTE_VALID_MASK) {
+				PMMPTE TempPte = (PMMPTE)GetVAddrMappedByPte(Pde) + OldPf->Busy.PteIndex;
+
+				NT_ASSERT(((TempPte->Hw >> PAGE_SHIFT) & ~0xFFFF) == 0); // not a contiguous PFN
+				if ((CanHaveGuardPage ? TempPte->Hw : (TempPte->Hw & PTE_VALID_MASK)) &&
+					((TempPte->Hw >> PAGE_SHIFT) == Pfn)) {
+					PteToRelocate = TempPte;
+					break;
+				}
+			}
+			++Pde;
+			NT_ASSERT(Pde <= GetPdeAddress(RegionEnd));
+		}
+	}
+
+	if (!PteToRelocate) {
+		KeBugCheckEx(PAGE_NOT_FOUND, Pfn, OldPf->Pte.Hw, 0, 0);
+	}
+
+	// Find a new page to copy the old page to
+	PFN_NUMBER NewPfn = MiAllowNonDebuggerOnTop64MiB ? MiFindAnyPageFromFreeList() : MiFindRetailPageFromFreeList();
+	PXBOX_PFN NewPf = MiRemovePageFromFreeList(NewPfn);
+
+	// Temporarily map the new page in the contiguous region so that we can copy to it the old page
+	*(volatile ULONG *)(&NewPf->Pte.Hw) = ValidKernelPteBits | SetPfn(ConvertPfnToContiguous(NewPfn));
+
+	PCHAR OldAddr = (PCHAR)GetVAddrMappedByPte(PteToRelocate);
+	PCHAR NewAddr = ConvertPfnToContiguous(NewPfn);
+
+	disable();
+	memcpy(NewAddr, OldAddr, PAGE_SIZE);
+	// Update the PTE of the old page to point to the new PFN we have allocated
+	PteToRelocate->Hw = (PteToRelocate->Hw & PAGE_MASK) | (NewPfn << PAGE_SHIFT);
+	if ((OldPf->Busy.BusyType == VirtualPageTable) || (OldPf->Busy.BusyType == SystemPageTable)) {
+		MiFlushEntireTlb();
+	}
+	else {
+		MiFlushTlbForPage(OldAddr);
+	}
+	enable();
+
+	// Update the old PFN with the new PFN
+	NewPf->Busy = OldPf->Busy;
+
+	// Flush the temporary TLB mapping created above
+	MiFlushTlbForPage(ConvertPfnToContiguous(NewPfn));
 }
 
 PageType MiInsertPageInFreeListNoBusy(PFN_NUMBER Pfn)
@@ -379,7 +480,7 @@ PFN_NUMBER MiRemovePageFromFreeList(PageType BusyType, PMMPTE Pte, PFN_COUNT(*Al
 	return Pfn;
 }
 
-PFN_NUMBER MiRemoveRetailPageFromFreeList()
+PFN_NUMBER MiFindRetailPageFromFreeList()
 {
 	for (PFN_COUNT ListIdx = 0; ListIdx < PFN_NUM_LISTS; ++ListIdx) {
 		if (MiRetailRegion.FreeListHead[ListIdx].Blink != PFN_LIST_END) {
@@ -390,7 +491,7 @@ PFN_NUMBER MiRemoveRetailPageFromFreeList()
 	RIP_API_MSG("should always find a free page.");
 }
 
-PFN_NUMBER MiRemoveDevkitPageFromFreeList()
+PFN_NUMBER MiFindDevkitPageFromFreeList()
 {
 	for (PFN_COUNT ListIdx = 0; ListIdx < PFN_NUM_LISTS; ++ListIdx) {
 		if (MiDevkitRegion.FreeListHead[ListIdx].Blink != PFN_LIST_END) {
@@ -401,7 +502,7 @@ PFN_NUMBER MiRemoveDevkitPageFromFreeList()
 	RIP_API_MSG("should always find a free page.");
 }
 
-PFN_NUMBER MiRemoveAnyPageFromFreeList()
+PFN_NUMBER MiFindAnyPageFromFreeList()
 {
 	// The caller should have already checked that we have enough free pages available
 	NT_ASSERT(MiTotalPagesAvailable);

@@ -33,6 +33,7 @@
 #define NORETURN_FUNCTION_RETURNED        8
 #define XBE_LAUNCH_FAILED                 9
 #define UNREACHABLE_CODE_REACHED          10
+#define PAGE_NOT_FOUND                    11
 #define BAD_POOL_HEADER                   25
 #define KERNEL_APC_PENDING_DURING_EXIT    32
 #define MULTIPLE_IRP_COMPLETE_REQUESTS    68
