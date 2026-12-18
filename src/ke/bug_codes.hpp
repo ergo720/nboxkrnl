@@ -22,22 +22,23 @@
 
 
 // First bug code used in KeBugCheck(Ex)
-#define INIT_FAILURE                      0
-#define PDCLIB_ERROR                      1
-#define IRQL_NOT_GREATER_OR_EQUAL         2
-#define IRQL_NOT_LESS_OR_EQUAL            3
-#define KERNEL_UNHANDLED_EXCEPTION        4
-#define INVALID_CONTEXT                   5
-#define UNHANDLED_NESTED_EXCEPTION        6
-#define UNHANDLED_UNWIND_EXCEPTION        7
-#define NORETURN_FUNCTION_RETURNED        8
-#define XBE_LAUNCH_FAILED                 9
-#define UNREACHABLE_CODE_REACHED          10
-#define PAGE_NOT_FOUND                    11
 #define BAD_POOL_HEADER                   25
 #define KERNEL_APC_PENDING_DURING_EXIT    32
 #define MULTIPLE_IRP_COMPLETE_REQUESTS    68
 #define BAD_POOL_CALLER                   194
+// Custom bug codes used by nboxkrnl, put these out of the way of the standard ones
+#define INIT_FAILURE                      (65536 + 0)
+#define PDCLIB_ERROR                      (65536 + 1)
+#define IRQL_NOT_GREATER_OR_EQUAL         (65536 + 2)
+#define IRQL_NOT_LESS_OR_EQUAL            (65536 + 3)
+#define KERNEL_UNHANDLED_EXCEPTION        (65536 + 4)
+#define INVALID_CONTEXT                   (65536 + 5)
+#define UNHANDLED_NESTED_EXCEPTION        (65536 + 6)
+#define UNHANDLED_UNWIND_EXCEPTION        (65536 + 7)
+#define NORETURN_FUNCTION_RETURNED        (65536 + 8)
+#define XBE_LAUNCH_FAILED                 (65536 + 9)
+#define UNREACHABLE_CODE_REACHED          (65536 + 10)
+#define PAGE_NOT_FOUND                    (65536 + 11)
 
 // Optional bug codes used in following arguments in KeBugCheckEx
 #define MM_FAILURE 0
